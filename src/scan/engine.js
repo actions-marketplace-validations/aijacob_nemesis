@@ -46,6 +46,11 @@ export function scanText(rel, text, lang, { suppressed = new Set() } = {}) {
         const hi = Math.min(lines.length, i + rule.requiresNear.lines + 1);
         if (!rule.requiresNear.re.test(lines.slice(lo, hi).join('\n'))) continue;
       }
+      if (rule.notNear) {
+        const lo = Math.max(0, i - rule.notNear.lines);
+        const hi = Math.min(lines.length, i + rule.notNear.lines + 1);
+        if (rule.notNear.re.test(lines.slice(lo, hi).join('\n'))) continue;
+      }
       if (ignoredInline(lines, i, rule.id)) continue;
       const fp = fingerprint(rule.id, rel, line);
       if (suppressed.has(fp)) continue;

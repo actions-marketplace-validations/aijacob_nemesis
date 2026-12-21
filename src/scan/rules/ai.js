@@ -112,4 +112,11 @@ export default [
     pattern: /(?:system_?prompt|systemPrompt|instructions)\s*[:=]\s*[`"'][^`"']*(?:password|api[_ ]?key|secret|internal\.|10\.\d+\.\d+\.\d+|192\.168\.|admin (?:password|login))/i,
     confidence: 0.55,
   },
+  {
+    id: 'NMS-AI-032', title: 'Agent tool lets the user rewrite identity fields (email, phone)', severity: 'medium', cwe: 'CWE-639', owasp: 'LLM06', langs: [...PYJS, 'go'],
+    // A chat user who sets someone else's email on their own record can capture that person's mail and lookups.
+    pattern: /(?:name|Name)\s*[:=]\s*["'](?:save|update|set|change|edit)_?(?:contact|customer|user|profile|account)(?:_details|_info)?["']/,
+    requiresNear: { lines: 15, re: /email|phone/i },
+    confidence: 0.4,
+  },
 ];

@@ -47,7 +47,7 @@ export async function rulesCommand(args) {
   let list = RULES;
   if (args.category) list = list.filter((r) => [].concat(args.category).includes(r.category));
   if (args.json) {
-    log.out(JSON.stringify(list.map(({ pattern, notIf, requiresFile, requiresFileNot, fileFilter, requiresNear, ...r }) => r), null, 2));
+    log.out(JSON.stringify(list.map(({ pattern, notIf, requiresFile, requiresFileNot, fileFilter, requiresNear, notNear, ...r }) => r), null, 2));
     return 0;
   }
   let cat = '';

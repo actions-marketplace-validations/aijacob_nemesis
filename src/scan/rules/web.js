@@ -147,4 +147,79 @@ export default [
     pattern: /(?:app|router)\.(?:get|post|put|patch|delete)\s*\(\s*["']\/(?:api\/)?admin[^"']*["']\s*,\s*(?:async\s*)?\(\s*req/,
     confidence: 0.45,
   },
+  // ---------- Trust, identity and access (lessons from real-world support desk reviews) ----------
+  {
+    id: 'NMS-WEB-070', title: 'Inline-serving decision compares a content type as an exact string', severity: 'medium', cwe: 'CWE-79', owasp: 'A03', langs: ['*'],
+    // "image/svg+xml; charset=utf-8" or "IMAGE/SVG+XML" slips past an exact compare and renders inline.
+    pattern: /(?:[!=]==?\s*["'`]image\/svg\+xml["'`]|["'`]image\/svg\+xml["'`]\s*[!=]==?|(?:startsWith|startswith|HasPrefix)\s*\(\s*(?:\w+\s*,\s*)?["'`]image\/["'`]\s*\)\s*(?:&&|and)\s*\w+\s*!==?\s*["'`]image\/svg)/,
+    notIf: /ParseMediaType|parse_header|parseMediaType|content-type\.parse|split\(\s*["'];["']\s*\)/i,
+    confidence: 0.45,
+  },
+  {
+    id: 'NMS-WEB-071', title: 'HTML sanitized with regular expressions', severity: 'medium', cwe: 'CWE-79', owasp: 'A03', langs: ['*'],
+    // Regex strippers miss split tags (<scr<script></script>ipt>), entity-encoded schemes (jav&#x61;script:) and
+    // slash-separated attributes (<img/src=x/onerror=...>). Use a parser-based allowlist sanitizer.
+    pattern: /(?:MustCompile|regexp\.Compile|re\.compile|new RegExp|preg_replace|re\.sub|gsub|\.replace(?:All)?\s*\(\s*\/)[^\n]{0,60}(?:<\s*\(?\??(?:[a-z]*:)?\)?\s*\(?script|on\[a-z\]|on\\w|\\son[a-z\[]|javascript:)/i,
+    notIf: /DOMPurify|bluemonday|sanitize-html|sanitizeHtml\(|bleach\.clean|html\.Parse|NewTokenizer|nh3/,
+    confidence: 0.5,
+  },
+  {
+    id: 'NMS-WEB-072', title: 'LIKE pattern built from input without escaping % and _', severity: 'low', cwe: 'CWE-155', owasp: 'A03', langs: ['*'],
+    pattern: /(?:["'`]%["'`]\s*\+\s*[\w.()[\]]+\s*\+\s*["'`]%["'`]|`%\$\{[^}]+\}%`|f["']%\{[^}]+\}%["']|["']%%?s%["']\s*%|Sprintf\(\s*["']%%%s%%["'])/,
+    notIf: /ESCAPE|escapeLike|escape_like|likeEscape|LikeEscape|replace\([^)]*["']%/i,
+    confidence: 0.45,
+  },
+  {
+    id: 'NMS-WEB-073', title: 'Next number taken from MAX(...)+1 (duplicates under concurrency)', severity: 'medium', cwe: 'CWE-362', owasp: 'A04', langs: ['*'],
+    // Two writers read the same MAX under READ COMMITTED; one insert fails or both share the number.
+    pattern: /(?:COALESCE\s*\(\s*)?MAX\s*\(\s*[\w.]+\s*\)\s*(?:,\s*\d+\s*\))?\s*\+\s*1\b/i,
+    notIf: /^\s*(?:\/\/|#|--|\*|\/\*)/,
+    confidence: 0.5,
+  },
+  {
+    id: 'NMS-WEB-074', title: 'Sender identity taken from the Reply-To header', severity: 'medium', cwe: 'CWE-290', owasp: 'A07', langs: ['*'],
+    // Reply-To is not authenticated by SPF/DKIM/DMARC; a forged one can impersonate a customer and join their thread.
+    pattern: /(?:\.get|\.Get|AddressList|get_all|getHeader|getAll|headers?\s*\[)\s*\(?\s*["']reply-to["']/i,
+    notIf: /\.(?:set|Set|add|Add|append)\s*\(|setHeader|=\s*$/,
+    confidence: 0.4,
+  },
+  {
+    id: 'NMS-WEB-075', title: 'Page shows a message taken from the URL (content spoofing)', severity: 'low', cwe: 'CWE-451', owasp: 'A03', langs: [...JS, 'html'],
+    // ?error=Your+account+is+locked.+Call+... puts attacker text on the real login page.
+    pattern: /(?:textContent|innerText|innerHTML|\.text\s*\()\s*=?\s*[^;\n]*(?:searchParams|URLSearchParams\([^)]*\)|params)\.get\(\s*["'][^"']*(?:err|msg|message|notice|alert|reason)[^"']*["']\s*\)/i,
+    confidence: 0.45,
+  },
+  {
+    id: 'NMS-WEB-076', title: 'Identity provider error_description forwarded to the user', severity: 'low', cwe: 'CWE-451', owasp: 'A07', langs: ['*'],
+    pattern: /error_description[^\n]*(?:redirect|Redirect|Location|render|res\.send)|(?:redirect|Redirect|Location)[^\n]*error_description/,
+    confidence: 0.45,
+  },
+  {
+    id: 'NMS-WEB-077', title: 'Bot token in the request URL can leak through error messages', severity: 'low', cwe: 'CWE-532', owasp: 'A09', langs: ['*'],
+    // Go's *url.Error, Python's requests exceptions and Node fetch errors print the full URL; store or log the cause only.
+    pattern: /api\.telegram\.org\/(?:file\/)?bot["'`]?\s*(?:\+|\$\{|%s|\{)/,
+    confidence: 0.4,
+  },
+  {
+    id: 'NMS-WEB-078', title: 'Client IP taken from the first X-Forwarded-For entry (spoofable)', severity: 'medium', cwe: 'CWE-348', owasp: 'A07', langs: ['*'],
+    // The client writes the leftmost entry; only the hops added by your own proxies can be trusted (walk from the right).
+    pattern: /(?:split\(\s*["'],\s*["']\s*\)\s*\[\s*0\s*\]|Split\([^)]*["'],["']\)\[0\]|split\(\s*["'],["']\s*\)\[0\]|\.split\(","\)\.first)/,
+    requiresNear: { lines: 4, re: /x-forwarded-for|forwarded-for|X_FORWARDED_FOR/i },
+    confidence: 0.6,
+  },
+  {
+    id: 'NMS-WEB-079', title: 'Request handler loads data with no user (skips the visibility filter)', severity: 'medium', cwe: 'CWE-862', owasp: 'A01', langs: ['go'],
+    // A nil user often means "system" and bypasses per-user scoping, e.g. a history panel listing other teams' records.
+    pattern: /\b(?:List|Get|Find|Search|Load|Update|Apply)\w*\(\s*(?:ctx|r\.Context\(\)|c\.Request\.Context\(\))\s*,\s*nil\s*,/,
+    requiresFile: /http\.ResponseWriter|\*gin\.Context|echo\.Context|fiber\.Ctx/,
+    confidence: 0.35,
+  },
+  {
+    id: 'NMS-WEB-080', title: 'One-time token looked up and deleted in separate steps (can be redeemed twice)', severity: 'medium', cwe: 'CWE-367', owasp: 'A07', langs: ['*'],
+    // Redeem by deleting (or updating) with a condition and checking the affected row count.
+    pattern: /DELETE\s+FROM\s+\w*(?:token|code|otp|link|nonce)s?\b[^\n]*WHERE[^\n]*(?:id|token|code|hash)\s*=\s*(?:\?|\$\d|:\w+|%s)/i,
+    requiresNear: { lines: 6, re: /SELECT[^\n]*FROM\s+\w*(?:token|code|otp|link|nonce)s?\b/i },
+    notNear: { lines: 4, re: /RowsAffected|rowCount|rowcount|affectedRows|\.changes\b|RETURNING/i },
+    confidence: 0.45,
+  },
 ];
