@@ -38,6 +38,18 @@ test('the fixture app triggers the expected rules', async () => {
     'NMS-INJ-002@src/jobs.py', // f-string SQL
     'NMS-CI-001@.github/workflows/triage.yml', // workflow script injection
     'NMS-IAC-002@Dockerfile',
+    'NMS-WEB-070@src/support.go', // SVG check by exact string
+    'NMS-WEB-071@src/support.go', // regex HTML sanitizer
+    'NMS-WEB-072@src/support.go', // LIKE wildcards
+    'NMS-WEB-073@src/support.go', // MAX()+1 numbering
+    'NMS-WEB-074@src/support.go', // Reply-To as identity
+    'NMS-WEB-076@src/support.go', // IdP error text forwarded
+    'NMS-WEB-077@src/support.go', // bot token in URL
+    'NMS-WEB-078@src/support.go', // leftmost X-Forwarded-For
+    'NMS-WEB-079@src/support.go', // nil user in a handler
+    'NMS-WEB-080@src/support.go', // token read then deleted
+    'NMS-WEB-075@src/login.js', // URL text on the page
+    'NMS-AI-032@src/login.js', // chat user can rewrite identity fields
   ]) {
     assert.ok(ids.has(want), `missing ${want}`);
   }
@@ -96,4 +108,19 @@ test('fingerprints are stable across runs and line moves', () => {
   const b = scanText('x.js', '\n\n\neval(req.query.a)\n', 'js')[0];
   assert.equal(a.id, b.id);
   assert.notEqual(a.line, b.line);
+});
+
+test('the safe versions of the trust and identity patterns stay quiet', () => {
+  const safe = [
+    ['go', 'mt, _, _ := mime.ParseMediaType(ct); if mt == "image/svg+xml" {', 'NMS-WEB-070'],
+    ['js', 'const clean = DOMPurify.sanitize(html.replace(/<script/gi, ""))', 'NMS-WEB-071'],
+    ['go', 'like := "%" + escapeLike(q) + "%"', 'NMS-WEB-072'],
+    ['go', '// numbers used to come from MAX(number)+1', 'NMS-WEB-073'],
+    ['go', 'h.Set("Reply-To", addr)', 'NMS-WEB-074'],
+    ['go', 'res, err := db.Exec(`DELETE FROM portal_tokens WHERE id = ?`, h)\nif n, _ := res.RowsAffected(); n != 1 {', 'NMS-WEB-080'],
+  ];
+  for (const [lang, code, rule] of safe) {
+    const hits = scanText(`a.${lang}`, code, lang).filter((f) => f.ruleId === rule);
+    assert.equal(hits.length, 0, `${rule} fired on: ${code}`);
+  }
 });

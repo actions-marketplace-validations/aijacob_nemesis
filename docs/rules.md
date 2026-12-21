@@ -85,6 +85,17 @@ Every pattern match is a **candidate**. With a model connected, each one is veri
 | NMS-WEB-064 | medium | Regular expression built from user input (ReDoS) | CWE-1333 | A05 | js, ts, py |
 | NMS-WEB-065 | low | Express app without helmet or rate limiting on auth route | CWE-307 | A07 | js, ts |
 | NMS-WEB-066 | medium | Missing authorization check on admin route | CWE-862 | A01 | js, ts |
+| NMS-WEB-070 | medium | Inline-serving decision compares a content type as an exact string | CWE-79 | A03 | * |
+| NMS-WEB-071 | medium | HTML sanitized with regular expressions | CWE-79 | A03 | * |
+| NMS-WEB-072 | low | LIKE pattern built from input without escaping % and _ | CWE-155 | A03 | * |
+| NMS-WEB-073 | medium | Next number taken from MAX(...)+1 (duplicates under concurrency) | CWE-362 | A04 | * |
+| NMS-WEB-074 | medium | Sender identity taken from the Reply-To header | CWE-290 | A07 | * |
+| NMS-WEB-075 | low | Page shows a message taken from the URL (content spoofing) | CWE-451 | A03 | js, ts, html |
+| NMS-WEB-076 | low | Identity provider error_description forwarded to the user | CWE-451 | A07 | * |
+| NMS-WEB-077 | low | Bot token in the request URL can leak through error messages | CWE-532 | A09 | * |
+| NMS-WEB-078 | medium | Client IP taken from the first X-Forwarded-For entry (spoofable) | CWE-348 | A07 | * |
+| NMS-WEB-079 | medium | Request handler loads data with no user (skips the visibility filter) | CWE-862 | A01 | go |
+| NMS-WEB-080 | medium | One-time token looked up and deleted in separate steps (can be redeemed twice) | CWE-367 | A07 | * |
 
 ## Crypto
 
@@ -121,6 +132,7 @@ Every pattern match is a **candidate**. With a model connected, each one is veri
 | NMS-AI-052 | low | Model downloaded without a pinned revision | CWE-494 | LLM03 | py |
 | NMS-AI-060 | low | LLM call without max tokens limit | CWE-770 | LLM10 | py, js, ts |
 | NMS-AI-070 | medium | Credentials or internal URLs inside a system prompt | CWE-200 | LLM07 | py, js, ts, markdown, yaml, json |
+| NMS-AI-032 | medium | Agent tool lets the user rewrite identity fields (email, phone) | CWE-639 | LLM06 | py, js, ts, go |
 
 ## Ci
 
