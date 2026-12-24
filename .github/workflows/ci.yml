@@ -64,5 +64,5 @@ jobs:
           sarif: 'false'
       - run: |
           test "${{ steps.vulnerable.outcome }}" = failure
-          grep -q "NMS-" "$RUNNER_TEMP/nemesis/summary.md"
+          grep -q "Shell command built from dynamic input" "$RUNNER_TEMP/nemesis/summary.md"
           test -s "$RUNNER_TEMP/nemesis/nemesis.sarif"
