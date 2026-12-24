@@ -19,12 +19,37 @@ function ignoredInline(lines, idx, ruleId) {
   return false;
 }
 
+// In JavaScript a regex has an exec method that searches text, child_process has one that runs a command. The
+// receiver decides: a regex literal, a name this file sets to a regex, or a name that says it is one.
+const LITERAL_EXEC = /(\/(?![*/])(?:[^/\\[]|\\.|\[(?:[^\]\\]|\\.)*\])+\/[dgimsuvy]*\s*\.\s*)exec(?=\s*\()/g;
+const CTOR_EXEC = /(\bRegExp\s*\((?:[^()]|\([^()]*\))*\)\s*\.\s*)exec(?=\s*\()/g;
+const NAMED_EXEC = /([\w$]+)(\s*(?:\[[^\]]*\])?\s*\??\.\s*)exec(?=\s*\()/g;
+const EXEC_DEFINED = /^(\s*(?:export\s+|async\s+|static\s+|function\s+)*)exec(?=\s*\([^()]*\)\s*\{)/;
+const REGEX_NAME = /^(?:re|rx|regexp?|pattern)$|(?:Re|Rx|Regexp?|RegExp|Pattern|_re|_rx|_regexp?|_pattern|_RE|_RX|REGEXP?|PATTERN)$/;
+const REGEX_SET = /([\w$]+)\s*[:=]\s*(?:\/(?![/*])|(?:new\s+)?RegExp\s*\()/g;
+
+export function maskRegexExec(line, names = new Set()) {
+  if (!line.includes('exec')) return line;
+  return line
+    .replace(EXEC_DEFINED, '$1srch')
+    .replace(LITERAL_EXEC, '$1srch')
+    .replace(CTOR_EXEC, '$1srch')
+    .replace(NAMED_EXEC, (all, name, dot) => (names.has(name) || REGEX_NAME.test(name) ? `${name}${dot}srch` : all));
+}
+
 export function scanText(rel, text, lang, { suppressed = new Set() } = {}) {
   const findings = [];
   const lines = text.split(/\r?\n/);
   let rules = rulesFor(lang);
   // Documentation produces noise; only secrets and hidden-instruction checks apply there.
   if (lang === 'markdown') rules = rules.filter((r) => r.secret || r.langs.includes('markdown'));
+  let masked;
+  if ((lang === 'js' || lang === 'ts') && text.includes('exec')) {
+    const names = new Set([...text.matchAll(REGEX_SET)].map((m) => m[1]));
+    // `this.exec()` in a class that defines its own exec, in a file that never touches a shell.
+    if (/^\s*(?:async\s+)?exec\s*\([^)]*\)\s*\{/m.test(text) && !/child_process|execa|shelljs|zx\b/.test(text)) names.add('this');
+    masked = lines.map((l) => (l.length > 4000 ? l : maskRegexExec(l, names)));
+  }
   for (const rule of rules) {
     if (rule.fileFilter && !rule.fileFilter.test(rel)) continue;
     if (rule.requiresFile && !rule.requiresFile.test(text)) continue;
@@ -32,7 +57,7 @@ export function scanText(rel, text, lang, { suppressed = new Set() } = {}) {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (line.length > 4000) continue; // minified or generated
-      const m = rule.pattern.exec(line);
+      const m = rule.pattern.exec(masked && rule.runsCode ? masked[i] : line);
       rule.pattern.lastIndex = 0;
       if (!m) continue;
       if (rule.notIf && rule.notIf.test(line)) continue;

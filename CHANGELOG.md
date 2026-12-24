@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 (2026-12-24)
+
+Fewer false alarms in JavaScript and TypeScript.
+
+- Searching text with a regular expression (`/x/.exec(input)`) is no longer reported as running a shell command or an SQL query. Real `exec` calls on the same line, or with "regex" somewhere in the line, are now found where they were skipped before.
+- `Map.get`, `app.get` and `fetch.get` with a template string are only reported as SQL when the text contains SQL.
+
 ## 1.1.0 (2026-12-21)
 
 New checks drawn from a full security review of a production support desk. Run against that codebase before its fixes, the new rules flag the vulnerable lines behind 10 of the confirmed bugs.

@@ -34,13 +34,12 @@ export default [
   },
   // ---------- LLM05 Improper output handling ----------
   {
-    id: 'NMS-AI-020', title: 'Model output executed as code or shell', severity: 'critical', cwe: 'CWE-94', owasp: 'LLM05', langs: PYJS,
+    id: 'NMS-AI-020', runsCode: true, title: 'Model output executed as code or shell', severity: 'critical', cwe: 'CWE-94', owasp: 'LLM05', langs: PYJS,
     pattern: /(?:eval|exec|execSync|spawn|os\.system|subprocess\.\w+|new\s+Function|vm\.run\w*)\s*\([^)]*(?:completion|response|output|result|answer|reply|generated|llm|choices\[0\]|\.content\b|\.text\b|message\.content)/i,
-    notIf: /regex|RegExp|\.exec\(\s*(?:str|text|line)\b/,
     confidence: 0.6,
   },
   {
-    id: 'NMS-AI-021', title: 'Model output used in a SQL query', severity: 'high', cwe: 'CWE-89', owasp: 'LLM05', langs: PYJS,
+    id: 'NMS-AI-021', runsCode: true, title: 'Model output used in a SQL query', severity: 'high', cwe: 'CWE-89', owasp: 'LLM05', langs: PYJS,
     pattern: /\.(?:query|execute|raw|run|exec)\s*\([^)]*(?:completion|llm_?output|generated_?sql|response\.content|choices\[0\]|message\.content|\.text\b)/i,
     confidence: 0.6,
   },
@@ -63,7 +62,7 @@ export default [
   },
   // ---------- MCP servers ----------
   {
-    id: 'NMS-AI-040', title: 'MCP tool executes shell commands from tool arguments', severity: 'critical', cwe: 'CWE-78', owasp: 'LLM06', langs: PYJS,
+    id: 'NMS-AI-040', runsCode: true, title: 'MCP tool executes shell commands from tool arguments', severity: 'critical', cwe: 'CWE-78', owasp: 'LLM06', langs: PYJS,
     pattern: /(?:exec|execSync|spawn|subprocess\.\w+|os\.system|os\.popen)\s*\([^)]*(?:args|arguments|params|input|request\.params)\.(?:command|cmd|script|query|path|url|code)/,
     requiresFile: /(?:@modelcontextprotocol|mcp\.server|FastMCP|McpServer|server\.tool\(|@mcp\.tool|setRequestHandler\(\s*CallToolRequestSchema)/,
     confidence: 0.75,

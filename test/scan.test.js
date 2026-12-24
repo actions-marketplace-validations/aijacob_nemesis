@@ -63,6 +63,39 @@ test('parameterised query is not flagged', async () => {
   assert.equal(findings.filter((f) => f.file === 'src/server.js' && f.line === safeLine).length, 0);
 });
 
+test('searching text with a regex is not running a command', () => {
+  const quiet = [
+    'const m = /charset=([\\w-]+)/i.exec(input.text);',
+    'const m = /[/"]a\\/b/.exec(body);',
+    'const WORD = /\\w+/g; let m; while ((m = WORD.exec(data)) !== null) use(m);',
+    'const at = new RegExp(`^${name}$`, "i").exec(params.id);',
+    'const rules = { date: /\\d+/ }; const m = rules.date.exec(result.text);',
+    'export const f = (lineRe, input) => lineRe.exec(input);',
+    'class Page { exec(data) { return data; } draw(data) { this.exec(data, 1); } }'.replace('{ exec', '{\nexec'),
+  ];
+  for (const code of quiet) assert.deepEqual(scanText('a.js', code, 'js').map((f) => f.ruleId), [], code);
+});
+
+test('real shell calls are still found, also next to a regex', () => {
+  const loud = [
+    'exec(`ping ${host}`);',
+    'cp.exec(input);',
+    'exec(req.query.cmd);',
+    'require("child_process").exec(body.cmd);',
+    'const re = /a/; if (re.exec(input)) exec(input);',
+    'exec("grep " + req.query.regex);',
+    'exec(completion.text);',
+    'import cp from "child_process"; class A {\nexec(data) { cp.exec(data); }\nrun(data) { this.exec(data); } }',
+  ];
+  for (const code of loud) assert.ok(scanText('a.js', code, 'js').some((f) => ['NMS-INJ-010', 'NMS-AI-020'].includes(f.ruleId)), code);
+});
+
+test('Map.get and fetch.get with a template are not SQL', () => {
+  const sql = (code) => scanText('a.js', code, 'js').some((f) => f.ruleId === 'NMS-INJ-001');
+  for (const code of ['cache.get(`${id}|${lang}`)', 'await gh.get(`/repos/${name}/issues`)', 'files.all(`${dir}/*.js`)']) assert.ok(!sql(code), code);
+  for (const code of ['db.get(`SELECT * FROM users WHERE id = ${id}`)', 'db.query(`${base} LIMIT ${n}`)', 'db.all("SELECT * FROM t WHERE id = " + id)', 'db.run(`delete from t where id=${id}`)']) assert.ok(sql(code), code);
+});
+
 test('inline nemesis-ignore suppresses a specific rule', () => {
   const code = "// nemesis-ignore NMS-INJ-020\neval(userInput)\neval(other)\n";
   const f = scanText('a.js', code, 'js');
