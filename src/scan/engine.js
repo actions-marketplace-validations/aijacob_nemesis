@@ -19,7 +19,7 @@ function ignoredInline(lines, idx, ruleId) {
   return false;
 }
 
-// In JavaScript `/x/.exec(input)` searches text, while `cp.exec(input)` runs a command. Same name, so the
+// In JavaScript a regex has an exec method that searches text, child_process has one that runs a command. The
 // receiver decides: a regex literal, a name this file sets to a regex, or a name that says it is one.
 const LITERAL_EXEC = /(\/(?![*/])(?:[^/\\[]|\\.|\[(?:[^\]\\]|\\.)*\])+\/[dgimsuvy]*\s*\.\s*)exec(?=\s*\()/g;
 const CTOR_EXEC = /(\bRegExp\s*\((?:[^()]|\([^()]*\))*\)\s*\.\s*)exec(?=\s*\()/g;
