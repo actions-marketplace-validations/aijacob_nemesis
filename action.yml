@@ -65,7 +65,8 @@ runs:
         BASE_REF: ${{ github.base_ref }}
         NO_COLOR: '1'
       run: |
-        set -u
+        # GitHub starts bash with -e. Finding something exits with 1, which must not stop the report.
+        set -u +e
         out="$RUNNER_TEMP/nemesis"
         mkdir -p "$out"
         worst=0
@@ -97,8 +98,11 @@ runs:
         echo "findings=$count" >> "$GITHUB_OUTPUT"
         echo "exit_code=$worst" >> "$GITHUB_OUTPUT"
         echo "dir=$out" >> "$GITHUB_OUTPUT"
+        [ -s "$out/nemesis.sarif" ] && echo "sarif=true" >> "$GITHUB_OUTPUT"
+        exit 0
 
-    - if: ${{ always() && inputs.sarif == 'true' && hashFiles(format('{0}/nemesis/nemesis.sarif', runner.temp)) != '' }}
+    # hashFiles() only sees the workspace, so the step above says whether there is a report.
+    - if: ${{ always() && inputs.sarif == 'true' && steps.run.outputs.sarif == 'true' }}
       uses: github/codeql-action/upload-sarif@v3
       continue-on-error: true
       with:
