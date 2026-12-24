@@ -1,13 +1,15 @@
 // Injection sinks: SQL, OS command, code evaluation, path traversal, template and LDAP/XPath/NoSQL.
 // Patterns are deliberately broad; the model verifier decides what is real.
+// `runsCode` rules skip `RegExp.prototype.exec`, which shares its name with the shell call.
 const JS = ['js', 'ts'];
 const USER = String.raw`(?:req|request|ctx|event|params|query|body|args|input|user|form|payload|data)\b`;
 
 export default [
   // ---------- SQL injection ----------
   {
-    id: 'NMS-INJ-001', title: 'SQL query built with string concatenation or interpolation', severity: 'high', cwe: 'CWE-89', owasp: 'A03', langs: [...JS],
-    pattern: new RegExp(String.raw`\.(?:query|execute|exec|raw|run|all|get|prepare|\$queryRawUnsafe|\$executeRawUnsafe|unsafe)\s*\(\s*(?:` + '`' + String.raw`[^` + '`' + String.raw`]*\$\{|["'][^"']*(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)[^"']*["']\s*\+)`, 'i'),
+    id: 'NMS-INJ-001', runsCode: true, title: 'SQL query built with string concatenation or interpolation', severity: 'high', cwe: 'CWE-89', owasp: 'A03', langs: [...JS],
+    // Map.get, app.get and fetch.get share their names with database calls, so those need an SQL word in the text.
+    pattern: /\.(?:(?:query|execute|exec|raw|prepare|\$queryRawUnsafe|\$executeRawUnsafe|unsafe)\s*\(\s*`[^`]*\$\{|(?:run|all|get)\s*\(\s*(?=`[^`]*\b(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM|PRAGMA|DROP|ALTER)\s)`[^`]*\$\{|(?:query|execute|exec|raw|run|all|get|prepare|\$queryRawUnsafe|\$executeRawUnsafe|unsafe)\s*\(\s*["'][^"']*(?:SELECT|INSERT|UPDATE|DELETE|WHERE|FROM)[^"']*["']\s*\+)/i,
     confidence: 0.6,
   },
   {
@@ -43,9 +45,9 @@ export default [
   },
   // ---------- OS command injection ----------
   {
-    id: 'NMS-INJ-010', title: 'Shell command built from dynamic input', severity: 'critical', cwe: 'CWE-78', owasp: 'A03', langs: JS,
+    id: 'NMS-INJ-010', runsCode: true, title: 'Shell command built from dynamic input', severity: 'critical', cwe: 'CWE-78', owasp: 'A03', langs: JS,
     pattern: new RegExp(String.raw`\b(?:exec|execSync|spawnSync|spawn)\s*\(\s*(?:` + '`' + String.raw`[^` + '`' + String.raw`]*\$\{|["'][^"']*["']\s*\+|` + USER + ')'),
-    notIf: /execFile|\.exec\(\s*\)|regex|RegExp|\/\w+\/[gimsuy]*\.exec/,
+    notIf: /execFile/,
     confidence: 0.65,
   },
   {
