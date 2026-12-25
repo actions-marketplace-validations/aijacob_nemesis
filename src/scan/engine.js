@@ -3,6 +3,10 @@ import { walk, readText } from '../util/fs.js';
 import { redact, shannonEntropy } from '../util/redact.js';
 import { rulesFor } from './rules/index.js';
 
+// Longer lines are minified or generated. They are skipped everywhere, because a pattern that is fine on
+// ordinary code can take minutes on one enormous line, and a repository could use that to stall a scan.
+const MAX_LINE = 4000;
+
 const INLINE_IGNORE = /nemesis-ignore(?:\s+(NMS-[A-Z]+-\d+(?:\s*,\s*NMS-[A-Z]+-\d+)*))?/;
 
 export function fingerprint(ruleId, file, lineText) {
@@ -43,20 +47,22 @@ export function scanText(rel, text, lang, { suppressed = new Set() } = {}) {
   let rules = rulesFor(lang);
   // Documentation produces noise; only secrets and hidden-instruction checks apply there.
   if (lang === 'markdown') rules = rules.filter((r) => r.secret || r.langs.includes('markdown'));
+  const readable = lines.filter((l) => l.length <= MAX_LINE && l.trim());
+  const body = readable.join('\n');
   let masked;
   if ((lang === 'js' || lang === 'ts') && text.includes('exec')) {
-    const names = new Set([...text.matchAll(REGEX_SET)].map((m) => m[1]));
+    const names = new Set(readable.flatMap((l) => [...l.matchAll(REGEX_SET)].map((m) => m[1])));
     // `this.exec()` in a class that defines its own exec, in a file that never touches a shell.
-    if (/^\s*(?:async\s+)?exec\s*\([^)]*\)\s*\{/m.test(text) && !/child_process|execa|shelljs|zx\b/.test(text)) names.add('this');
-    masked = lines.map((l) => (l.length > 4000 ? l : maskRegexExec(l, names)));
+    if (readable.some((l) => /^\s*(?:async\s+)?exec\s*\([^)]*\)\s*\{/.test(l)) && !/child_process|execa|shelljs|zx\b/.test(body)) names.add('this');
+    masked = lines.map((l) => (l.length > MAX_LINE ? l : maskRegexExec(l, names)));
   }
   for (const rule of rules) {
     if (rule.fileFilter && !rule.fileFilter.test(rel)) continue;
-    if (rule.requiresFile && !rule.requiresFile.test(text)) continue;
-    if (rule.requiresFileNot && rule.requiresFileNot.test(text)) continue;
+    if (rule.requiresFile && !rule.requiresFile.test(body)) continue;
+    if (rule.requiresFileNot && rule.requiresFileNot.test(body)) continue;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (line.length > 4000) continue; // minified or generated
+      if (line.length > MAX_LINE) continue;
       const m = rule.pattern.exec(masked && rule.runsCode ? masked[i] : line);
       rule.pattern.lastIndex = 0;
       if (!m) continue;
