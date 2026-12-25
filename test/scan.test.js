@@ -157,3 +157,17 @@ test('the safe versions of the trust and identity patterns stay quiet', () => {
     assert.equal(hits.length, 0, `${rule} fired on: ${code}`);
   }
 });
+
+test('one enormous line or thousands of blank ones cannot stall a scan', () => {
+  const shapes = {
+    'one long word': `exec('ls');\nconst a = "${'a'.repeat(400_000)}";\n`,
+    'one long run of spaces': `exec('ls');\n${' '.repeat(300_000)}x\n`,
+    'blank lines': `exec('ls');\n${'\n'.repeat(200_000)}x\n`,
+    'nested calls': `exec('ls');\n${'x('.repeat(1_900)}\n`,
+  };
+  for (const [name, text] of Object.entries(shapes)) {
+    const start = Date.now();
+    scanText('src/a.js', text, 'js');
+    assert.ok(Date.now() - start < 3000, `${name} took ${Date.now() - start} ms`);
+  }
+});
