@@ -81,7 +81,7 @@ export function fixedVersions(vuln, pkg) {
 }
 
 // ---------------- Registry existence (hallucinated packages / slopsquatting) ----------------
-export async function existsInRegistry(dep) {
+export async function existsInRegistry(dep, version) {
   const url =
     dep.ecosystem === 'npm'
       ? `https://registry.npmjs.org/${dep.name.startsWith('@') ? `@${encodeURIComponent(dep.name.slice(1))}` : encodeURIComponent(dep.name)}`
@@ -95,15 +95,18 @@ export async function existsInRegistry(dep) {
   const d = res.data || {};
   let created = null;
   let downloadsHint = null;
+  let published = null;
   if (dep.ecosystem === 'npm') {
     created = d.time?.created || null;
     downloadsHint = Object.keys(d.versions || {}).length;
+    published = (version && d.time?.[version]) || null;
   } else {
     const rel = Object.values(d.releases || {}).flat().map((f) => f.upload_time_iso_8601).filter(Boolean).sort();
     created = rel[0] || null;
     downloadsHint = Object.keys(d.releases || {}).length;
+    published = (version && (d.releases?.[version] || []).map((f) => f.upload_time_iso_8601).filter(Boolean).sort()[0]) || null;
   }
-  return { exists: true, created, versions: downloadsHint };
+  return { exists: true, created, versions: downloadsHint, published };
 }
 
 // ---------------- Typosquatting ----------------

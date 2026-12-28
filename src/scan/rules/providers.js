@@ -1,0 +1,75 @@
+// Credential formats with a recognizable shape. The scanner and the redactor read the same table, so a key the scan
+// can find is also a key that never leaves the machine. Shapes come from the providers' documentation and from
+// gitleaks (MIT); patterns are written for this file.
+const B = String.raw`(?<![A-Za-z0-9_-])`;
+const E = String.raw`(?![A-Za-z0-9_-])`;
+const p = (id, name, body, severity = 'high', extra = {}) => ({ id, name, severity, re: new RegExp(B + body + E), ...extra });
+
+export const PROVIDER_KEYS = [
+  // Code hosting, registries and CI: these spread supply chain worms.
+  p('gitlab-token', 'GitLab token', String.raw`gl(?:pat|dt|rt|oas|cbt|ptt|agent|soat|imt|ft|ffct)-[A-Za-z0-9_.-]{20,300}`, 'critical'),
+  p('pypi-token', 'PyPI upload token', String.raw`pypi-AgE[A-Za-z0-9_-]{50,1000}`, 'critical'),
+  p('rubygems-token', 'RubyGems API key', 'rubygems_[a-f0-9]{48}', 'critical'),
+  p('crates-token', 'crates.io token', 'cio[A-Za-z0-9]{32}', 'high', { near: /cargo|crates/i }),
+  p('docker-token', 'Docker Hub token', String.raw`dckr_(?:pat|oat)_[A-Za-z0-9_-]{27,}`, 'critical'),
+  p('jfrog-token', 'JFrog Artifactory key', String.raw`AKCp[A-Za-z0-9]{69}|cmVmdGtu[A-Za-z0-9]{56}`),
+  p('buildkite-token', 'Buildkite API token', 'bkua_[a-z0-9]{40}'),
+  p('circleci-token', 'CircleCI token', String.raw`CCI(?:PAT|PRJ)_[A-Za-z0-9]{22}_[a-f0-9]{40}`),
+  p('atlassian-token', 'Atlassian API token', String.raw`ATATT3[A-Za-z0-9_=-]{180,240}`),
+  // Cloud and hosting
+  p('aws-bedrock-key', 'Amazon Bedrock API key', String.raw`ABSK[A-Za-z0-9+/]{109,269}={0,2}`, 'critical'),
+  p('azure-client-secret', 'Azure app client secret', String.raw`[A-Za-z0-9_~.]{3}\dQ~[A-Za-z0-9_~.-]{31,34}`, 'critical', { hint: 'Q~' }),
+  { id: 'azure-storage-key', name: 'Azure storage account key', severity: 'critical', re: /AccountKey=[A-Za-z0-9+/]{86}==/ },
+  p('google-oauth-secret', 'Google OAuth client secret', String.raw`GOCSPX-[A-Za-z0-9_-]{28}`),
+  p('cloudflare-token', 'Cloudflare key', String.raw`v1\.0-[a-f0-9]{24}-[a-f0-9]{146}|cf(?:ut|at|k)_[A-Za-z0-9]{40}[a-f0-9]{8}`, 'critical'),
+  p('digitalocean-token', 'DigitalOcean token', 'do[opr]_v1_[a-f0-9]{64}', 'critical'),
+  p('heroku-key', 'Heroku API key', String.raw`HRKU-AA[A-Za-z0-9_-]{58}`),
+  p('fly-token', 'Fly.io token', String.raw`fo1_[A-Za-z0-9_-]{43}|fm[12][ar]?_[A-Za-z0-9+/]{100,}={0,3}`, 'critical'),
+  p('vercel-token', 'Vercel token', String.raw`vercel_blob_rw_[A-Za-z0-9]{10,}_[A-Za-z0-9]{20,}|vc[prsak]_[A-Za-z0-9]{50,60}`),
+  p('netlify-token', 'Netlify token', 'nf[pcobu]_[A-Za-z0-9]{36}'),
+  p('render-key', 'Render API key', 'rnd_[A-Za-z0-9]{28,36}'),
+  p('tailscale-key', 'Tailscale key', String.raw`tskey-(?:auth|api|client|scim|webhook)-[A-Za-z0-9]{8,20}(?:CNTRL)?-[A-Za-z0-9]{20,40}`, 'critical'),
+  p('terraform-token', 'Terraform Cloud token', String.raw`[A-Za-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,70}`, 'critical', { hint: '.atlasv1.' }),
+  p('pulumi-token', 'Pulumi token', 'pul-[a-f0-9]{40}', 'critical'),
+  p('vault-token', 'HashiCorp Vault token', String.raw`hv[sb]\.[A-Za-z0-9_-]{90,300}`, 'critical'),
+  p('doppler-token', 'Doppler token', String.raw`dp\.(?:pt|st|sa|ct|scim|audit)\.[A-Za-z0-9.]{40,60}`, 'critical'),
+  p('onepassword-token', '1Password service account token', String.raw`ops_eyJ[A-Za-z0-9+/_-]{250,}={0,3}`, 'critical'),
+  p('age-key', 'age secret key', 'AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}', 'critical'),
+  // Databases and data
+  p('supabase-key', 'Supabase secret key', String.raw`sb_secret_[A-Za-z0-9_-]{22,}|sbp_(?:oauth_|v0_)?[a-f0-9]{40}`, 'critical'),
+  p('neon-key', 'Neon API key', 'napi_[a-z0-9]{60,70}', 'critical'),
+  p('planetscale-token', 'PlanetScale credential', String.raw`pscale_(?:pw|tkn|oauth)_[A-Za-z0-9_.=-]{32,64}`, 'critical'),
+  p('databricks-token', 'Databricks token', String.raw`dapi[a-f0-9]{32}(?:-\d)?`, 'critical'),
+  p('airtable-token', 'Airtable token', String.raw`pat[A-Za-z0-9]{14}\.[a-f0-9]{64}`),
+  p('notion-token', 'Notion token', String.raw`ntn_[0-9]{11}[A-Za-z0-9]{35}`),
+  // AI providers: a leaked key is a bill.
+  p('openrouter-key', 'OpenRouter API key', 'sk-or-v1-[a-f0-9]{64}', 'critical'),
+  p('groq-key', 'Groq API key', 'gsk_[A-Za-z0-9]{52}', 'critical'),
+  p('xai-key', 'xAI API key', 'xai-[A-Za-z0-9]{80}', 'critical'),
+  p('perplexity-key', 'Perplexity API key', 'pplx-[A-Za-z0-9]{48}', 'critical'),
+  p('replicate-token', 'Replicate token', 'r8_[A-Za-z0-9]{37}', 'critical'),
+  p('langsmith-key', 'LangSmith key', String.raw`lsv2_(?:pt|sk)_[a-f0-9]{32}_[a-f0-9]{10}`),
+  p('elevenlabs-key', 'ElevenLabs key', 'sk_[a-f0-9]{48}'),
+  p('pinecone-key', 'Pinecone API key', String.raw`pcsk_[A-Za-z0-9]{5,8}_[A-Za-z0-9]{50,70}`),
+  // Payments, messaging, business tools
+  p('stripe-webhook-secret', 'Stripe webhook secret', 'whsec_[A-Za-z0-9+/]{32,64}={0,2}'),
+  p('square-token', 'Square token', String.raw`sq0(?:atp|csp)-[A-Za-z0-9_-]{22,43}`, 'critical'),
+  p('shopify-token', 'Shopify token', 'shp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}', 'critical'),
+  { id: 'paypal-braintree-token', name: 'Braintree production token', severity: 'critical', re: /access_token\$production\$[a-z0-9]{16}\$[a-f0-9]{32}/ },
+  { id: 'meta-token', name: 'Meta access token', severity: 'high', re: new RegExp(`${B}EAA[A-Za-z0-9]{90,300}${E}`), near: /facebook|\bfb_|meta|instagram|whatsapp/i },
+  { id: 'telegram-token', name: 'Telegram bot token', severity: 'high', re: new RegExp(`(?<![0-9A-Za-z])\\d{8,10}:AA[A-Za-z0-9_-]{33}${E}`) },
+  { id: 'discord-webhook', name: 'Discord webhook', severity: 'medium', re: /discord(?:app)?\.com\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{60,72}/ },
+  p('discord-bot-token', 'Discord bot token', String.raw`[MNO][A-Za-z0-9_-]{23,27}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,40}`, 'critical', { near: /discord|bot/i }),
+  p('twilio-key', 'Twilio API key', 'SK[0-9a-f]{32}', 'high', { near: /twilio/i }),
+  p('mailgun-key', 'Mailgun key', 'key-[a-f0-9]{32}', 'high', { near: /mailgun/i }),
+  p('mailchimp-key', 'Mailchimp key', String.raw`[a-f0-9]{32}-us\d{1,2}`, 'high', { hint: '-us' }),
+  p('resend-key', 'Resend API key', String.raw`re_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}`),
+  p('hubspot-token', 'HubSpot private app token', String.raw`pat-(?:na|eu|ap)\d-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}`),
+  p('linear-key', 'Linear API key', 'lin_(?:api|oauth)_[A-Za-z0-9]{40,64}'),
+  p('figma-token', 'Figma token', String.raw`fig[dour]_[A-Za-z0-9_-]{40,}`),
+  p('postman-key', 'Postman API key', 'PMAK-[a-f0-9]{24}-[a-f0-9]{34}'),
+  p('grafana-token', 'Grafana token', String.raw`glc_[A-Za-z0-9+/]{32,400}={0,2}|glsa_[A-Za-z0-9]{32}_[a-f0-9]{8}`),
+  p('newrelic-key', 'New Relic user key', 'NRAK-[A-Z0-9]{27}'),
+  p('sentry-token', 'Sentry token', String.raw`sntryu_[a-f0-9]{64}|sntrys_eyJ[A-Za-z0-9+/=_-]{80,400}`),
+  p('mapbox-token', 'Mapbox secret token', String.raw`sk\.eyJ[A-Za-z0-9_-]{50,200}\.[A-Za-z0-9_-]{20,30}`),
+];

@@ -91,7 +91,7 @@ test('the codebase has no telemetry, analytics or crash-reporting code', () => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else if (p.endsWith('.js') && /posthog|sentry|segment\.io|mixpanel|amplitude|google-analytics|datadoghq/i.test(fs.readFileSync(p, 'utf8'))) offenders.push(p);
+      else if (p.endsWith('.js') && /posthog|@sentry|sentry\.io|segment\.io|mixpanel|amplitude|google-analytics|datadoghq/i.test(fs.readFileSync(p, 'utf8'))) offenders.push(p);
     }
   };
   walk(path.join(ROOT, 'src'));

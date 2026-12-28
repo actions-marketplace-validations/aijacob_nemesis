@@ -63,7 +63,7 @@ export function loadRun(root, id) {
 }
 
 export function latestRun(root, kind) {
-  const r = listRuns(root).find((x) => !kind || x.kind === kind);
+  const r = listRuns(root).find((x) => !kind || [].concat(kind).includes(x.kind));
   return r ? loadRun(root, r.id) : null;
 }
 

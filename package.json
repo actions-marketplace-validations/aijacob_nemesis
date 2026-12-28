@@ -24,6 +24,7 @@
   "scripts": {
     "test": "node test/run.js",
     "scan:self": "node bin/nemesis.js scan . --no-verify",
+    "docs": "node scripts/gen-rules.js",
     "console": "node bin/nemesis.js console"
   },
   "engines": {

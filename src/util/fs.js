@@ -129,6 +129,38 @@ export function* walk(root, { ignore = [], maxFileBytes = 1024 * 1024, includeTe
   }
 }
 
+/** Symbolic links in the repository. They are never followed, only named: what they are called and where they lead. */
+export function* walkLinks(root, { ignore = [] } = {}) {
+  const globs = ignore.map(globToRegex);
+  const base = path.resolve(root);
+  const stack = [''];
+  let left = 200000;
+  while (stack.length) {
+    const rel = stack.pop();
+    let list;
+    try {
+      list = fs.readdirSync(path.join(base, rel), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of list) {
+      if (--left < 0) return;
+      const child = rel ? `${rel}/${e.name}` : e.name;
+      if (globs.some((r) => r.test(child))) continue;
+      if (e.isDirectory() && !DEFAULT_IGNORES.includes(e.name)) stack.push(child);
+      if (!e.isSymbolicLink()) continue;
+      let target;
+      try {
+        target = fs.readlinkSync(path.join(base, child));
+      } catch {
+        continue;
+      }
+      const inside = path.relative(base, path.resolve(base, path.dirname(child), target));
+      yield { rel: child, target, resolved: inside.startsWith('..') || path.isAbsolute(inside) ? null : toPosix(inside) };
+    }
+  }
+}
+
 export function readText(abs) {
   const buf = fs.readFileSync(abs);
   // Treat as binary if a NUL appears in the first 8 KB.

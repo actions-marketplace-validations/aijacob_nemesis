@@ -83,6 +83,14 @@ export default [
     pattern: /[\u{E0000}-\u{E007F}]|[\u202A-\u202E\u2066-\u2069]/u,
     confidence: 0.7,
   },
+  {
+    id: 'NMS-AI-044', title: 'MCP server reachable from the whole network', severity: 'high', cwe: 'CWE-1327', owasp: 'LLM06', langs: PYJS,
+    // Tools without a login, open to everyone on the network.
+    pattern: /(?:\b(?:host|hostname|bind)\s*[:=]\s*["']0\.0\.0\.0["']|add_argument\([^)]*--(?:host|ip|bind)[^)]*default\s*=\s*["']0\.0\.0\.0|\.listen\s*\([^)]*["']0\.0\.0\.0["'])/,
+    requiresFile: /(?:@modelcontextprotocol|mcp\.server|FastMCP|McpServer|@mcp\.tool)/,
+    requiresFileNot: /\b(?:auth\s*=|OAuth|BearerAuth|TokenVerifier|requireBearerAuth|verify_token|AuthProvider|api_key_header)/,
+    confidence: 0.7,
+  },
   // ---------- Models and supply chain (LLM03) ----------
   {
     id: 'NMS-AI-050', title: 'Remote code allowed when loading a model', severity: 'high', cwe: 'CWE-494', owasp: 'LLM03', langs: ['py'],

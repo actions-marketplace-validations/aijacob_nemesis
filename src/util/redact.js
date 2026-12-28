@@ -1,6 +1,8 @@
 // Secret redaction. Applied to every piece of code before it leaves the machine
 // (LLM prompts, reports, the console), so a scan never leaks the secrets it finds.
 
+import { PROVIDER_KEYS } from '../scan/rules/providers.js';
+
 export const SECRET_PATTERNS = [
   { id: 'aws-access-key', re: /\b(?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16}\b/g },
   { id: 'aws-secret-key', re: /(?<=aws_?secret_?access_?key["'\s:=]{1,6})[A-Za-z0-9/+=]{40}\b/gi },
@@ -12,13 +14,13 @@ export const SECRET_PATTERNS = [
   { id: 'slack-token', re: /\bxox[abposr]-[A-Za-z0-9-]{10,}\b/g },
   { id: 'slack-webhook', re: /https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+/g },
   { id: 'stripe-key', re: /\b(?:sk|rk)_live_[A-Za-z0-9]{20,}\b/g },
-  { id: 'twilio-key', re: /\bSK[0-9a-fA-F]{32}\b/g },
   { id: 'sendgrid-key', re: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g },
   { id: 'npm-token', re: /\bnpm_[A-Za-z0-9]{36}\b/g },
   { id: 'huggingface-token', re: /\bhf_[A-Za-z0-9]{34,}\b/g },
   { id: 'private-key', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/g },
   { id: 'jwt', re: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
   { id: 'db-url-password', re: /(?<=\b(?:postgres|postgresql|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^:\s/]+:)[^@\s]{3,}(?=@)/g },
+  ...PROVIDER_KEYS.map((k) => ({ id: k.id, re: new RegExp(k.re.source, `${k.re.flags}g`) })),
 ];
 
 // Assignments like password = "hunter22" or API_KEY: 'abc...'

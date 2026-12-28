@@ -47,7 +47,7 @@ export async function reportCommand(args) {
 
 export async function findingsCommand(args) {
   const root = path.resolve(args.path || '.');
-  const run = latestRun(root, args.kind || 'scan');
+  const run = latestRun(root, args.kind || ['scan', 'import']);
   if (!run) {
     log.info(`No ${args.kind || 'scan'} run yet.`);
     return 0;
@@ -80,7 +80,7 @@ export async function suppressCommand(args) {
   if (!id) throw new Error('nemesis suppress <finding-id> --reason "..."');
   if (!args.reason || args.reason === true) throw new Error('a reason is required: --reason "why this is acceptable"');
   let f = null;
-  for (const kind of ['scan', 'deps', 'redteam', 'mcp']) {
+  for (const kind of ['scan', 'import', 'deps', 'redteam', 'mcp']) {
     const run = latestRun(root, kind);
     f = run?.findings.find((x) => x.id === id || x.id.startsWith(id));
     if (f) break;

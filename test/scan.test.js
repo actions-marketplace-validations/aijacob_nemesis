@@ -11,7 +11,10 @@ import { FIXTURE, tmpdir, fake } from './helpers/util.js';
 test('every rule has the required fields and a valid severity', () => {
   for (const r of RULES) {
     assert.match(r.id, /^NMS-[A-Z]+-\d{3}$/, r.id);
-    assert.ok(r.title && r.pattern instanceof RegExp && Array.isArray(r.langs), r.id);
+    assert.ok(r.title && Array.isArray(r.langs), r.id);
+    // A rule matches lines, or belongs to an audit or data-flow check that explains itself.
+    if (r.audit || r.flow) assert.ok(r.why.length > 30 && r.fix.length > 15, r.id);
+    else assert.ok(r.pattern instanceof RegExp, r.id);
     assert.ok(['critical', 'high', 'medium', 'low', 'info'].includes(r.severity), r.id);
     assert.ok(r.confidence > 0 && r.confidence <= 1, r.id);
   }
@@ -133,7 +136,8 @@ test('walker skips node_modules, symlinks and binary files', async () => {
   }
   const { findings, stats } = await scanRepo(dir, loadConfig(dir, {}));
   assert.equal(stats.files, 1);
-  assert.ok(findings.every((f) => f.file === 'app.js'));
+  // The link is never followed. That it leaves the repository is reported.
+  assert.ok(findings.every((f) => f.file === 'app.js' || (f.file === 'link' && f.ruleId === 'NMS-AGT-030')));
 });
 
 test('fingerprints are stable across runs and line moves', () => {

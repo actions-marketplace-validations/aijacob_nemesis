@@ -4,7 +4,7 @@ import { LOGO_SVG, FAVICON_DATA_URI } from './brand.js';
 import { c, sevColor, sevRank } from '../util/log.js';
 import pkg from '../version.js';
 
-const KIND_TITLE = { scan: 'Code security scan', deps: 'Dependency audit', redteam: 'AI red-team run', mcp: 'MCP configuration audit' };
+const KIND_TITLE = { scan: 'Code security scan', deps: 'Dependency audit', redteam: 'AI red-team run', mcp: 'MCP configuration audit', import: 'Findings from other tools' };
 
 export function visible(findings, { includeFalsePositives = false } = {}) {
   return (findings || []).filter((f) => includeFalsePositives || f.status !== 'false_positive');
@@ -49,6 +49,8 @@ export function toText(run) {
     out.push(`  ${sev} ${c.bold(f.title)}  ${st}`);
     out.push(`  ${' '.repeat(8)} ${c.cyan(`${f.file}${f.line ? `:${f.line}` : ''}`)} ${c.gray(`${f.ruleId} · ${f.id}`)}`);
     if (f.verification?.explanation) out.push(`  ${' '.repeat(8)} ${c.gray(wrapText(f.verification.explanation, 96, 11))}`);
+    if (f.trace?.length > 1) for (const s of f.trace) out.push(c.gray(`  ${' '.repeat(8)}   → ${s.file}:${s.line}  ${(s.code || '').slice(0, 80)}`));
+    if (f.reportedBy?.length > 1) out.push(c.gray(`  ${' '.repeat(8)} reported by ${f.reportedBy.join(', ')}`));
     out.push('');
   }
   const s = run.summary || {};
@@ -124,7 +126,7 @@ export function toHtml(run) {
         v.explanation ? `<p>${esc(v.explanation)}</p>` : ''
       }${v.exploit?.scenario ? `<span class="k">Exploit</span><p>${esc(v.exploit.scenario)}</p>` : ''}${v.exploit?.payload ? `<pre class="snip">${esc(v.exploit.payload)}</pre>` : ''}${v.fix ? `<span class="k">Fix</span><p>${esc(v.fix)}</p>` : ''}${
         v.consensus ? `<span class="k">Second opinion</span><p>${esc(v.consensus.refuted ? 'Disputed: ' : 'Upheld: ')}${esc(v.consensus.reason)}</p>` : ''
-      }${f.snippet ? `<span class="k">Code</span><pre class="snip">${esc(f.snippet)}</pre>` : ''}${f.details ? `<span class="k">Details</span><pre class="snip">${esc(f.details)}</pre>` : ''}<span class="k">Fingerprint</span><code>${esc(f.id)}</code></div></details><span class="st ${esc(f.status)}">${esc(f.status.replace('_', ' '))}</span></div>`;
+      }${f.trace?.length > 1 ? `<span class="k">Path of the data</span><pre class="snip">${esc(f.trace.map((t, i) => `${i + 1}. ${t.file}:${t.line}  ${t.code || ''}`).join('\n'))}</pre>` : ''}${f.reportedBy ? `<span class="k">Reported by</span><p>${esc(f.reportedBy.join(', '))}</p>` : ''}${f.snippet ? `<span class="k">Code</span><pre class="snip">${esc(f.snippet)}</pre>` : ''}${f.details ? `<span class="k">Details</span><pre class="snip">${esc(f.details)}</pre>` : ''}<span class="k">Fingerprint</span><code>${esc(f.id)}</code></div></details><span class="st ${esc(f.status)}">${esc(f.status.replace('_', ' '))}</span></div>`;
     })
     .join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

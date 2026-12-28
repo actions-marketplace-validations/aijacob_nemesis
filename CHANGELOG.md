@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+Drawn from a study of 21 open-source security projects and the supply chain and coding-agent attacks of 2026. 228 rules, up from 118.
+
+Follows data, not only lines
+- Request input is tracked through variables, helper functions and imported files to nine kinds of dangerous calls, in JavaScript, TypeScript, Python, PHP and Go. The path is shown in every report, exported as SARIF code flows and given to the model that verifies the finding.
+- A pull request scan (`--diff`) also finds a hole when only one side of it changed, such as a database helper that stopped binding its parameter.
+- Scans take about two to three times as long as before. A project of 2,800 files takes around 7 seconds.
+
+Reads workflows as a structure
+- 24 checks for GitHub Actions and Dependabot, up from 4 line patterns. They know who can start a workflow, what it checks out and what it holds, so severity fits the case.
+- A title passed safely through `env:` is no longer reported as script injection.
+
+Checks the files that act on their own
+- 19 checks for coding-agent settings and hooks, editor tasks, dev containers, MCP launch commands, install scripts, instruction files and misleading links.
+- Invisible characters in Markdown were skipped by mistake. They are found and decoded now.
+
+Dependencies
+- Vulnerabilities used in real attacks (CISA KEV) come first and count as critical. The others show their EPSS chance.
+- New: versions published in the last 3 days (`--cooldown`), and packages that run a script when installed.
+
+Works with other tools
+- `nemesis import` reads SARIF, Gitleaks and Semgrep reports, merges duplicates, verifies each finding and hands it to `nemesis fix`.
+
+Also
+- 61 more credential formats, found by the scan and masked before anything is sent.
+- MCP audit: servers that together let outside text move private data out, servers that hand an agent attack tools (HexStrike, MCP Kali Server, Metasploit MCP, Burp), and servers open to the whole network.
+- The verifier is told what is not a finding on its own, and to look for the place where a framework's protection is switched off. The deep review looks for security settings that fail open.
+
 ## 1.1.2 (2026-12-28)
 
 - A file with one very long line, such as minified code, no longer keeps a scan busy for a minute or more. One such file in a pull request could stall the check.

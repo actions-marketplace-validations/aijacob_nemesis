@@ -1,4 +1,6 @@
 // Hardcoded secrets. Matches are redacted before they are stored or sent anywhere.
+import { PROVIDER_KEYS } from './providers.js';
+
 const ANY = ['*'];
 const notExample = /(example|sample|dummy|placeholder|your[_-]?|changeme|xxxx|<[^>]+>|\$\{|process\.env|os\.environ|getenv|ENV\[)/i;
 
@@ -24,4 +26,11 @@ export default [
     pattern: /^\s*[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASS|PWD)[A-Z0-9_]*\s*=\s*["']?[^"'\s#]{8,}/,
     notIf: notExample, confidence: 0.7, secret: true, fileFilter: /(^|\/)\.env(\.(?!example|sample|template|dist)[^/]+)?$/,
   },
+  // One rule per provider format, numbered from 101 in table order. Add new formats at the end of the table.
+  ...PROVIDER_KEYS.map((k, i) => ({
+    id: `NMS-SEC-${101 + i}`, title: k.name, severity: k.severity, cwe: 'CWE-798', langs: ANY, pattern: k.re, confidence: k.near ? 0.75 : 0.9, secret: true, quick: true, hint: k.hint,
+    // Docs and templates show keys made of one repeated letter or the word example.
+    notIf: /x{8,}|0{10,}|\*{4,}|your[_-]|example|placeholder/i,
+    ...(k.near ? { requiresNear: { lines: 3, re: k.near } } : {}),
+  })),
 ];

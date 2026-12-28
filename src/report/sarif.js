@@ -45,10 +45,11 @@ export function toSarif(run) {
             {
               physicalLocation: {
                 artifactLocation: { uri: f.file.replace(/\\/g, '/'), uriBaseId: '%SRCROOT%' },
-                region: { startLine: f.line, startColumn: f.column || 1 },
+                region: { startLine: Math.max(1, f.line || 1), startColumn: f.column || 1 },
               },
             },
           ],
+          ...(f.trace?.length > 1 ? { codeFlows: [{ threadFlows: [{ locations: f.trace.map((s) => ({ location: { physicalLocation: { artifactLocation: { uri: s.file, uriBaseId: '%SRCROOT%' }, region: { startLine: Math.max(1, s.line) } }, message: { text: s.code || 'step' } } })) }] }] } : {}),
           partialFingerprints: { nemesisFingerprint: f.id },
           properties: {
             severity: f.severity,

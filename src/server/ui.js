@@ -158,10 +158,12 @@ main{min-width:0}
         v.exploit && v.exploit.payload ? h('pre', { class: 'snip' }, v.exploit.payload) : null,
         v.fix ? [h('span', { class: 'k' }, 'Fix'), h('p', {}, v.fix)] : null,
         v.consensus ? [h('span', { class: 'k' }, 'Second opinion'), h('p', {}, (v.consensus.refuted ? 'Disputed: ' : 'Upheld: ') + v.consensus.reason)] : null,
+        f.trace && f.trace.length > 1 ? [h('span', { class: 'k' }, 'Path of the data'), h('pre', { class: 'snip' }, f.trace.map((t, i) => (i + 1) + '. ' + t.file + ':' + t.line + '  ' + (t.code || '')).join('\\n'))] : null,
+        f.reportedBy ? [h('span', { class: 'k' }, 'Reported by'), h('p', {}, f.reportedBy.join(', '))] : null,
         f.snippet ? [h('span', { class: 'k' }, 'Code'), h('pre', { class: 'snip' }, f.snippet)] : null,
         f.details ? [h('span', { class: 'k' }, 'Details'), h('pre', { class: 'snip' }, f.details)] : null,
         h('div', { class: 'btns' },
-          current.kind === 'scan' ? h('button', { onclick: () => copy('nemesis fix ' + f.id + ' --pr') }, 'Copy fix command') : null,
+          current.kind === 'scan' || current.kind === 'import' ? h('button', { onclick: () => copy('nemesis fix ' + f.id + ' --pr') }, 'Copy fix command') : null,
           h('button', { onclick: () => copy(f.id) }, 'Copy fingerprint'),
           h('button', { onclick: () => suppress(f) }, 'Accept risk…')));
       box.append(h('div', { class: 'row' },
