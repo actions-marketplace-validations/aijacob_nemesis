@@ -1,6 +1,6 @@
 # Detection rules
 
-225 rules. Generated from `src/scan/rules/` and `src/audit/` by `npm run docs`; do not edit by hand. Run `nemesis rules` for the list in your version.
+228 rules. Generated from `src/scan/rules/` and `src/audit/` by `npm run docs`; do not edit by hand. Run `nemesis rules` for the list in your version.
 
 Every match is a **candidate**. With a model connected, each one is verified (and high or critical ones challenged by an independent session) before it is reported as confirmed.
 
@@ -205,6 +205,7 @@ Request input followed through variables, helper functions and imports to a dang
 | NMS-AI-041 | high | MCP tool reads or writes arbitrary file paths | CWE-22 | LLM06 | py, js, ts |
 | NMS-AI-042 | critical | Hidden instructions in a tool description (tool poisoning) | CWE-1427 | LLM01 | py, js, ts, json, yaml, markdown |
 | NMS-AI-043 | high | Invisible Unicode characters (tag block or bidi) that can hide instructions | CWE-1427 | LLM01 | * |
+| NMS-AI-044 | high | MCP server reachable from the whole network | CWE-1327 | LLM06 | py, js, ts |
 | NMS-AI-050 | high | Remote code allowed when loading a model | CWE-494 | LLM03 | py |
 | NMS-AI-051 | high | Pickle-based model file loaded (code execution on load) | CWE-502 | LLM03 | py |
 | NMS-AI-052 | low | Model downloaded without a pinned revision | CWE-494 | LLM03 | py |
@@ -229,6 +230,8 @@ Files that act when someone opens the project, and instruction files that AI age
 | NMS-AGT-010 | medium | Dev container runs a command on the host | CWE-829 | `initializeCommand` runs on your own machine, outside the container, before it exists. | Move the work to `onCreateCommand` or `postCreateCommand`, which run inside the container. |
 | NMS-AGT-011 | critical | Install script downloads or hides code | CWE-506 | npm runs this on every install, on developer machines and in CI. Fetching or decoding code here is how package worms start. | Remove the script. If the project needs a binary, use a published package with checksums. If you did not add it, rotate the credentials of every machine that ran an install. |
 | NMS-AGT-012 | low | Package runs a script before install | CWE-829 | `preinstall` runs before anything is checked and is rarely needed. Many teams now block it. | Move the work to a normal script people run on purpose, or to `prepare`. |
+| NMS-AGT-013 | high | Project gives its AI agent attack tools | CWE-250 | Servers such as HexStrike, MCP Kali Server or Metasploit MCP let an agent run scanners, exploits and often any shell command. In a shared project everyone who opens it gets that agent, and one hidden instruction can aim it at your own network or at somebody else's. | Remove the server from the project. For an authorized test, run it in a separate virtual machine and profile, limited to the agreed targets, with approval for every call. |
+| NMS-AGT-014 | high | MCP server listens on every network interface | CWE-1327 | Most MCP servers have no login. Bound to 0.0.0.0, anyone on the same network can call the tools, including the ones that run commands. | Bind it to 127.0.0.1 and reach it from other machines through SSH or an authenticated proxy. |
 | NMS-AGT-020 | high | Invisible characters in a file AI agents read | CWE-1427 | The text looks empty in an editor and in a pull request, but a model reads it as instructions. | Delete the invisible characters, then check who added them. Add a check in CI so they cannot come back. |
 | NMS-AGT-021 | high | Instruction to an AI agent hidden in a comment | CWE-1427 | HTML comments disappear when Markdown is rendered, so reviewers miss them, while agents still read and follow them. | Remove the comment. Write real instructions in plain sight. |
 | NMS-AGT-022 | high | Agent instructions ask for secrets or for secrecy | CWE-1427 | The file tells an agent to read credentials, send data out or keep something from the user. It is loaded before every task. | Remove it and find out who added it. Agent instructions never need the contents of credential files. |
@@ -307,6 +310,8 @@ The workflow is read as a structure, so a check can combine the trigger, the per
 | NMS-MCP-007 | Hardcoded credential in headers |
 | NMS-MCP-008 | Tool calls auto-approved |
 | NMS-MCP-009 | Servers that together let outside text move private data out |
+| NMS-MCP-010 | Server gives the agent attack tools (HexStrike, Kali, Metasploit, Burp and others) |
+| NMS-MCP-011 | Server listens on every network interface |
 
 ## Where the ideas come from
 

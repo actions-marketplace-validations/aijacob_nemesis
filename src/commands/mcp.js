@@ -8,6 +8,7 @@ import { mask, SECRET_PATTERNS } from '../util/redact.js';
 import { saveRun, summarize } from '../store.js';
 import { finish } from './scan.js';
 import { log } from '../util/log.js';
+import { ATTACK_SERVER, ALL_INTERFACES, serverLine, WORKSPACE_CHECKS } from '../audit/workspace.js';
 import pkg from '../version.js';
 
 export const HELP = `nemesis mcp [path] [options]
@@ -17,6 +18,7 @@ Audit Model Context Protocol setups:
     and, with --user, the ones in your home folder
   - unpinned "npx -y" / "uvx" servers (every launch can pull a new, possibly hijacked version)
   - plaintext secrets in server env blocks, plain-HTTP remote servers, filesystem servers rooted at / or ~
+  - servers that wrap attack tools (HexStrike, Kali, Metasploit, Burp) or listen on the whole network
   - combinations of servers that let outside text move private data out
   - MCP server source code: tool poisoning, hidden Unicode, shell and file access from tool arguments
 
@@ -82,6 +84,10 @@ export function auditMcpConfig(file, label) {
   for (const [name, s] of Object.entries(servers)) {
     if (!s || typeof s !== 'object') continue;
     const args = (s.args || []).map(String);
+    for (const [check, re, ruleId] of [['mcp-attack-tools', ATTACK_SERVER, 'NMS-MCP-010'], ['mcp-open-to-network', ALL_INTERFACES, 'NMS-MCP-011']]) {
+      const about = WORKSPACE_CHECKS[check];
+      if (re.test(serverLine(name, s))) add(name, ruleId, check === 'mcp-attack-tools' ? 'gives the agent attack tools' : 'listens on every network interface', 'high', about.why, about.fix, about.cwe);
+    }
     const cmd = String(s.command || '');
     const url = String(s.url || s.serverUrl || '');
     if (/(^|[\\/])(npx|bunx|pnpm|uvx|pipx)(\.cmd|\.exe)?$/i.test(cmd)) {

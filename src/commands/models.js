@@ -58,7 +58,7 @@ export async function rulesCommand(args) {
     }
     log.out(`  ${r.id.padEnd(13)} ${sevColor(r.severity)(r.severity.padEnd(8))} ${r.title} ${c.gray([r.cwe, r.owasp].filter(Boolean).join(' · '))}`);
   }
-  log.out(`\n${list.length} rules, plus model-led review (--deep), 9 dependency checks, 9 MCP config checks and 10 red-team categories plus your own policies.`);
+  log.out(`\n${list.length} rules, plus model-led review (--deep), 9 dependency checks, 11 MCP config checks and 10 red-team categories plus your own policies.`);
   return 0;
 }
 

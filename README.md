@@ -87,7 +87,7 @@ Only scan code and systems you own or are authorized to test.
 
 ### 1. Code scan with model verification
 
-A pattern pass with **225 rules** across JavaScript, TypeScript, Python, PHP, Ruby, Go, Java, Kotlin, C#, Terraform, Dockerfiles, Kubernetes and GitHub Actions flags candidates in seconds. Then the connected model reads the code around every candidate and decides whether it is actually exploitable.
+A pattern pass with **228 rules** across JavaScript, TypeScript, Python, PHP, Ruby, Go, Java, Kotlin, C#, Terraform, Dockerfiles, Kubernetes and GitHub Actions flags candidates in seconds. Then the connected model reads the code around every candidate and decides whether it is actually exploitable.
 
 - **Data flow across files.** Request input is followed through variables, helper functions and imports to the query, shell command, file path, URL, redirect, HTML, template or deserializer it ends up in (JavaScript, TypeScript, Python, PHP, Go). The finding lists every step, and the model checks that path. Values that were converted to a number, checked against a list or cleaned for that kind of sink are left alone.
 - **Consensus verification.** Every high or critical finding the model confirms goes to a second, independent session whose only job is to refute it. Disputed findings are marked `disputed` and never fail your build.
@@ -155,7 +155,7 @@ AI coding assistants regularly invent package names, and attackers register them
 
 `nemesis mcp` audits `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` and `claude_desktop_config.json` in the repo, plus Claude Desktop, Cursor, Windsurf, Claude Code and Gemini configs in your home folder with `--user`:
 
-unpinned `npx -y` / `uvx` servers, plaintext secrets in `env` blocks, hardcoded auth headers, plain-HTTP remote servers, filesystem servers rooted at `/` or your home folder, privileged containers, auto-approved tools, servers that together let outside text move private data out, and the MCP server source itself.
+unpinned `npx -y` / `uvx` servers, plaintext secrets in `env` blocks, hardcoded auth headers, plain-HTTP remote servers, filesystem servers rooted at `/` or your home folder, privileged containers, auto-approved tools, servers that together let outside text move private data out, servers that wrap attack tools, servers open to the whole network, and the MCP server source itself.
 
 ### 7. Bring in other scanners
 

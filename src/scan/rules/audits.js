@@ -15,7 +15,7 @@ const CI = {
 const AGT = {
   'worm-file': '001', 'auto-run-payload': '002', 'task-on-open': '003', 'agent-hook': '004', 'agent-api-redirect': '005',
   'agent-approvals-off': '006', 'agent-shell-allowed': '007', 'mcp-auto-enabled': '008', 'mcp-shell-launcher': '009',
-  'devcontainer-host-command': '010', 'install-script-payload': '011', 'preinstall-script': '012',
+  'devcontainer-host-command': '010', 'install-script-payload': '011', 'preinstall-script': '012', 'mcp-attack-tools': '013', 'mcp-open-to-network': '014',
   'hidden-text': '020', 'hidden-instruction': '021', 'agent-exfil-instruction': '022', 'agent-remote-instruction': '023',
   'link-to-agent-config': '030',
 };

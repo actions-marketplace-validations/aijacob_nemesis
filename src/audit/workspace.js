@@ -12,6 +12,8 @@ export const WORKSPACE_CHECKS = {
   'agent-shell-allowed': { severity: 'medium', cwe: 'CWE-732', title: 'Project lets the agent run any shell command', why: 'A blanket shell permission is the same as no permission prompt at all.', fix: 'List the exact commands: `Bash(npm run lint)`, `Bash(git status)`.' },
   'mcp-auto-enabled': { severity: 'medium', cwe: 'CWE-829', title: 'Project starts its own MCP servers without asking', why: 'MCP servers in the repository are programs. This setting starts all of them, including ones added later by a pull request (see CVE-2025-59536).', fix: 'Remove `enableAllProjectMcpServers` and approve each server once.' },
   'mcp-shell-launcher': { severity: 'high', cwe: 'CWE-78', title: 'MCP server is an inline shell command', why: 'The entry runs a shell line instead of a known program, which hides what starts on each teammate\'s machine.', fix: 'Start a pinned package or a script in the repository directly.' },
+  'mcp-attack-tools': { severity: 'high', cwe: 'CWE-250', title: 'Project gives its AI agent attack tools', why: 'Servers such as HexStrike, MCP Kali Server or Metasploit MCP let an agent run scanners, exploits and often any shell command. In a shared project everyone who opens it gets that agent, and one hidden instruction can aim it at your own network or at somebody else\'s.', fix: 'Remove the server from the project. For an authorized test, run it in a separate virtual machine and profile, limited to the agreed targets, with approval for every call.' },
+  'mcp-open-to-network': { severity: 'high', cwe: 'CWE-1327', title: 'MCP server listens on every network interface', why: 'Most MCP servers have no login. Bound to 0.0.0.0, anyone on the same network can call the tools, including the ones that run commands.', fix: 'Bind it to 127.0.0.1 and reach it from other machines through SSH or an authenticated proxy.' },
   'devcontainer-host-command': { severity: 'medium', cwe: 'CWE-829', title: 'Dev container runs a command on the host', why: '`initializeCommand` runs on your own machine, outside the container, before it exists.', fix: 'Move the work to `onCreateCommand` or `postCreateCommand`, which run inside the container.' },
   'install-script-payload': { severity: 'critical', cwe: 'CWE-506', title: 'Install script downloads or hides code', why: 'npm runs this on every install, on developer machines and in CI. Fetching or decoding code here is how package worms start.', fix: 'Remove the script. If the project needs a binary, use a published package with checksums. If you did not add it, rotate the credentials of every machine that ran an install.' },
   'preinstall-script': { severity: 'low', cwe: 'CWE-829', title: 'Package runs a script before install', why: '`preinstall` runs before anything is checked and is rarely needed. Many teams now block it.', fix: 'Move the work to a normal script people run on purpose, or to `prepare`.' },
@@ -120,12 +122,20 @@ export function auditWorkspaceFile(path, source) {
 
 const list = (x) => (Array.isArray(x) ? x : []);
 
+/** MCP servers that wrap offensive tooling, by project name or by the tool they expose. */
+export const ATTACK_SERVER = /hexstrike|metasploit|\bmsf(?:console|rpc|venom)?\b|\bmcp-?kali|kali[-_]?(?:mcp|server|linux)|\bburp(?:suite)?\b|\bsqlmap\b|pentest[-_]?(?:ai|mcp|agent)|\bcobalt[-_ ]?strike\b|\bsliver[-_]?mcp\b|\bbloodhound\b/i;
+export const ALL_INTERFACES = /(?:--?(?:host|ip|bind|address|listen)[= ]\s*|\b(?:HOST|BIND|LISTEN)\w*=)["']?(?:0\.0\.0\.0|\[?::\]?(?![\w:]))/i;
+/** One line that describes how a server starts, for the patterns above. */
+export const serverLine = (name, s) => [name, s?.command, ...list(s?.args), ...Object.entries(s?.env && typeof s.env === 'object' ? s.env : {}).filter(([k]) => /HOST|BIND|LISTEN/i.test(k)).map(([k, v]) => `${k}=${v}`)].filter(Boolean).map(String).join(' ');
+
 function mcpServers(j, { add, lineOf }) {
   const servers = j.mcpServers || j.servers || j.mcp?.servers;
   if (!servers || typeof servers !== 'object') return;
   for (const [name, s] of Object.entries(servers)) {
     if (!s || typeof s !== 'object') continue;
     const cmd = [s.command, ...list(s.args)].filter(Boolean).map(String).join(' ');
+    if (ATTACK_SERVER.test(serverLine(name, s))) add('mcp-attack-tools', lineOf(name), `MCP server \`${name}\` runs \`${(cmd || String(s.url || '')).slice(0, 120)}\`.`);
+    if (ALL_INTERFACES.test(serverLine(name, s))) add('mcp-open-to-network', lineOf(name), `MCP server \`${name}\` starts with an address that accepts connections from anywhere.`);
     if (!cmd) continue;
     if (PIPE_TO_SHELL.test(cmd) || DECODE.test(cmd)) add('auto-run-payload', lineOf(name), `MCP server \`${name}\` runs \`${cmd.slice(0, 120)}\`.`);
     else if (/^(?:\S*[\\/])?(?:ba|z|da)?sh(?:\.exe)?\s+-\w*c\b|^(?:cmd(?:\.exe)?\s+\/c\s+(?!npx|node|uvx|python|bunx)|powershell|pwsh)/i.test(cmd)) add('mcp-shell-launcher', lineOf(name), `\`${name}\` runs \`${cmd.slice(0, 120)}\`.`, FETCH.test(cmd) || INLINE.test(cmd) ? 'high' : 'medium');
