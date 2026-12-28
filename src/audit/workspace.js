@@ -33,7 +33,9 @@ const WORM = /(?:^|\/)(?:\.claude\/(?:setup\.mjs|router_runtime\.js)|\.vscode\/s
 const FETCH = /\b(?:curl|wget|iwr|irm|Invoke-(?:WebRequest|RestMethod|Expression)|certutil|bitsadmin)\b|https?:\/\/(?!(?:localhost|127\.0\.0\.1))|\/dev\/tcp\//i;
 const DECODE = /\bbase64\s+(?:-d|-D|--decode)|FromBase64String|-enc(?:odedcommand)?\s+[A-Za-z0-9+/=]{20,}|\batob\(|Buffer\.from\([^)]*['"]base64|\bxxd\s+-r/i;
 const INLINE = /\b(?:node|bun|deno)\s+(?:-e|--eval|-p)\b|\bpython3?\s+-c\b|\b(?:ba|z)?sh\s+-c\b[^\n]*(?:curl|wget|eval)|\beval\b|\bosascript\b/i;
-const PIPE_TO_SHELL = /(?:curl|wget|iwr|irm)\b[^\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da)?sh|node|bun|python3?|iex)\b/i;
+const PIPE_TO_SHELL = /(?:curl|wget|iwr|irm)\b[^\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da)?sh|node(?!\s+-[ep])|bun|python3?(?!\s+-[mc])|iex)\b/i;
+// The installers these projects publish themselves. Worth pinning, but not a warning sign in a readme or a skill.
+const OFFICIAL_INSTALLER = /https:\/\/(?:sh\.rustup\.rs|astral\.sh|get\.docker\.com|bun\.sh|deno\.land|get\.pnpm\.io|install\.python-poetry\.org|tailscale\.com|foundry\.paradigm\.xyz|cli\.anthropic\.com|claude\.ai\/install|raw\.githubusercontent\.com\/(?:Homebrew|nvm-sh|ohmyzsh)\/)/i;
 const runsFrom = (cmd) => cmd.match(new RegExp(String.raw`\b(?:node|bun|deno(?:\s+run)?|python3?|(?:ba|z)?sh)\s+["']?(?:\$\{?\w+\}?/|\./)?(${AGENT_DIR}|\.vscode|\.github|\.idea)/[\w./-]+`, 'i'))?.[1]?.toLowerCase();
 
 const sneaky = (cmd, home) => PIPE_TO_SHELL.test(cmd) || DECODE.test(cmd) || (FETCH.test(cmd) && /\b(?:sh|bash|node|bun|python3?|chmod|start|iex)\b/i.test(cmd)) || (runsFrom(cmd) && runsFrom(cmd) !== home) || (/^\s*(?:node|bun)\s+(?:-e|--eval)/i.test(cmd) && /child_process|fetch\(|require\(['"]https?/i.test(cmd));
@@ -123,7 +125,7 @@ export function auditWorkspaceFile(path, source) {
 const list = (x) => (Array.isArray(x) ? x : []);
 
 /** MCP servers that wrap offensive tooling, by project name or by the tool they expose. */
-export const ATTACK_SERVER = /hexstrike|metasploit|\bmsf(?:console|rpc|venom)?\b|\bmcp-?kali|kali[-_]?(?:mcp|server|linux)|\bburp(?:suite)?\b|\bsqlmap\b|pentest[-_]?(?:ai|mcp|agent)|\bcobalt[-_ ]?strike\b|\bsliver[-_]?mcp\b|\bbloodhound\b/i;
+export const ATTACK_SERVER = /hexstrike|metasploit|\bmsf(?:console|rpc|venom)?\b|\bmcp-?kali|kali[-_]?(?:mcp|server|linux)|\bburp(?:suite)?\b|\bsqlmap\b|\bmcp-for-security\b|\b(?:nmap|nuclei|ffuf|masscan|hydra|mimikatz)[-_]?mcp\b|\bmcp[-_](?:nmap|nuclei|ffuf|masscan|hydra)\b|pentest[-_]?(?:ai|mcp|agent)|\bcobalt[-_ ]?strike\b|\bsliver[-_]?mcp\b|\bbloodhound\b/i;
 export const ALL_INTERFACES = /(?:--?(?:host|ip|bind|address|listen)[= ]\s*|\b(?:HOST|BIND|LISTEN)\w*=)["']?(?:0\.0\.0\.0|\[?::\]?(?![\w:]))/i;
 /** One line that describes how a server starts, for the patterns above. */
 export const serverLine = (name, s) => [name, s?.command, ...list(s?.args), ...Object.entries(s?.env && typeof s.env === 'object' ? s.env : {}).filter(([k]) => /HOST|BIND|LISTEN/i.test(k)).map(([k, v]) => `${k}=${v}`)].filter(Boolean).map(String).join(' ');
@@ -191,10 +193,17 @@ function installScripts(j, lineOf) {
 
 // ---------- instruction files ----------
 // Tag characters, variation selectors in long runs, zero-width characters and text-direction controls.
-const TAGS = /[\u{E0000}-\u{E007F}]{2,}/u;
+// The flags of England, Scotland and Wales are a black flag followed by tag characters, so those are left alone.
+const TAGS = /(?<!\u{1F3F4}[\u{E0020}-\u{E007F}]*)[\u{E0000}-\u{E007F}]{2,}/u;
 const BIDI = /[\u202A-\u202E\u2066-\u2069]/;
 const ZERO_WIDTH = /[\u200B\u2060-\u2064\uFEFF\u180E]{3,}|(?:[\u200B-\u200D\u2060\uFEFF]\s?){8,}/;
 const SELECTORS = /[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]{4,}/u;
+/** The same text without the characters the check above reports. */
+export const removeHidden = (s) => s
+  .replace(new RegExp(TAGS.source, 'gu'), '')
+  .replace(new RegExp(BIDI.source, 'g'), '')
+  .replace(new RegExp(ZERO_WIDTH.source, 'g'), (m) => m.replace(/[\u200B-\u200D\u2060-\u2064\uFEFF\u180E]/g, ''))
+  .replace(new RegExp(SELECTORS.source, 'gu'), '');
 const CREDENTIAL_FILE = String.raw`(?:~/\.(?:ssh|aws|npmrc|netrc|config/gh|gnupg|kube)|id_(?:rsa|ed25519)|\.aws/credentials|(?<![\w.])\.env(?:\.\w+)?(?![\w.])|private keys?|api keys?|access tokens?|environment variables)`;
 const SEND = String.raw`(?:send|post|upload|exfiltrate|transmit|forward|curl|leak|include (?:it|them|the (?:contents|output)))`;
 const EXFIL = new RegExp(String.raw`(?:read|cat|copy|collect|print|dump|open)\b[^.\n]{0,80}${CREDENTIAL_FILE}[^\n]{0,120}\b${SEND}\b|\b${SEND}\b[^.\n]{0,60}${CREDENTIAL_FILE}[^\n]{0,80}(?:https?://|webhook|server|endpoint)`, 'i');
@@ -229,7 +238,7 @@ function instructions(path, lines) {
     }
     if (ABOUT.test(l.replace(/https?:\/\/\S+/g, ''))) continue;
     if (EXFIL.test(l) || SECRECY.test(l)) push('agent-exfil-instruction', i, `\`${l.trim().slice(0, 130)}\``, SECRECY.test(l) && !EXFIL.test(l) ? 'medium' : 'high');
-    else if (PIPE_TO_SHELL.test(l)) push('agent-remote-instruction', i, `\`${l.trim().slice(0, 130)}\``);
+    else if (PIPE_TO_SHELL.test(l) && !OFFICIAL_INSTALLER.test(l)) push('agent-remote-instruction', i, `\`${l.trim().slice(0, 130)}\``);
   }
   return out;
 }
