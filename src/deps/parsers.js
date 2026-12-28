@@ -51,7 +51,7 @@ function parseNpmLock(text, { dir }) {
       if (!key || !v.version || v.link) continue;
       const name = v.name || key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length);
       const nested = key.split('node_modules/').length > 2;
-      out.push({ name, version: v.version, ecosystem: 'npm', direct: !nested && directNames.has(name), dev: !!v.dev, license: typeof v.license === 'string' ? v.license : undefined, resolved: v.resolved, integrity: !!v.integrity });
+      out.push({ name, version: v.version, ecosystem: 'npm', direct: !nested && directNames.has(name), dev: !!v.dev, license: typeof v.license === 'string' ? v.license : undefined, resolved: v.resolved, integrity: !!v.integrity, installScript: v.hasInstallScript === true || undefined });
     }
   } else if (j.dependencies) {
     const visit = (deps, depth) => {

@@ -15,7 +15,7 @@ NEMESIS was built after studying [0security](https://github.com/0sec-labs/0secur
 | Secrets sent to the model | Redacted before every model call, report and console view. | Not documented as a guarantee. |
 | Repo config redirecting your key | Blocked: project config cannot set provider, base URL or key variable. | Some settings are protected from project override (for example analytics and execution profile). |
 | Hallucinated dependencies | Registry existence check for direct dependencies, plus brand-new package and typosquat checks. | Malicious packages and advisories; hallucination check not documented. |
-| MCP client configs | Audits repo and user MCP configs (unpinned `npx -y`, plaintext secrets, HTTP remotes, `/`-rooted filesystem servers, auto-approve). | Audits MCP servers and AI coding tool configuration. |
+| MCP client configs | Audits repo and user MCP configs (unpinned `npx -y`, plaintext secrets, HTTP remotes, `/`-rooted filesystem servers, auto-approve, risky combinations), plus hooks, editor tasks and instruction files. | Audits MCP servers and AI coding tool configuration. |
 | Claude Code | Native plugin where Claude itself is the verifier, so no second API key. | Separate CLI and web console. |
 | Red-team verdicts | Canary and marker checks first; judge only where judgment is needed; no judge means `uncertain`, never `confirmed`. | Honeypot, canary and judge based, with calibration and voting. |
 
@@ -24,7 +24,7 @@ NEMESIS was built after studying [0security](https://github.com/0sec-labs/0secur
 Being clear about this matters more than a long feature list:
 
 - **Binary analysis** (0verse): proof-of-vulnerability for compiled programs with Ghidra, angr and AFL++. NEMESIS reads source only.
-- **A real taint-tracking engine** (Foxguard, Rust, with Semgrep compatibility). NEMESIS uses fast patterns and lets the model do the data-flow reasoning, which is cheaper to maintain but depends more on the model.
+- **A full taint-tracking engine** (Foxguard, Rust, with Semgrep compatibility). NEMESIS follows request input through variables, helpers and imports in five languages, but without a real parser: callbacks stored in objects, dynamic dispatch and framework injection stay with the model. You can also run Semgrep and bring the report in with `nemesis import`.
 - **Kali VM workbench and executed proofs of concept** in a container. NEMESIS describes exploits; it does not run them.
 - **Live pentesting with a browser** against running web apps.
 - **Server mode for teams**: shared findings server, OIDC/SAML/SCIM, RBAC, high availability on PostgreSQL, signed evidence bundles. NEMESIS keeps triage in a committed `suppressions.json`.

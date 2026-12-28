@@ -4,7 +4,7 @@ import pkg from './version.js';
 
 const BOOLEAN = [
   'verify', 'deep', 'consensus', 'offline', 'quiet', 'include-tests', 'pr', 'yes', 'json', 'all', 'dry-run',
-  'no-open', 'force', 'judge', 'sbom-only', 'check-registry', 'help', 'version', 'list', 'all-transforms', 'user',
+  'no-open', 'force', 'judge', 'sbom-only', 'check-registry', 'exploited', 'help', 'version', 'list', 'all-transforms', 'user',
 ];
 const MULTI = ['ignore', 'category', 'transform', 'allow-host'];
 const COLLECT = ['forbid', 'secret'];
@@ -13,6 +13,7 @@ const ALIAS = { o: 'output', f: 'format', h: 'help', v: 'version', q: 'quiet', y
 const COMMANDS = {
   scan: () => import('./commands/scan.js').then((m) => [m.scanCommand, m.HELP]),
   fix: () => import('./commands/fix.js').then((m) => [m.fixCommand, m.HELP]),
+  import: () => import('./commands/import.js').then((m) => [m.importCommand, m.HELP]),
   deps: () => import('./commands/deps.js').then((m) => [m.depsCommand, m.HELP]),
   sbom: () => import('./commands/deps.js').then((m) => [(a) => m.depsCommand({ ...a, sbomOnly: true }), m.HELP]),
   redteam: () => import('./commands/redteam.js').then((m) => [m.redteamCommand, m.HELP]),
@@ -35,7 +36,9 @@ Usage: nemesis <command> [options]
 
 Find and prove
   scan [path]          scan code; the model verifies every candidate (--deep for model-led review)
-  deps [path]          dependency audit: CVEs, malicious, typosquatted and hallucinated packages, licenses
+  import <report...>   merge and verify findings from Semgrep, CodeQL, Trivy, Gitleaks and any SARIF tool
+  deps [path]          dependency audit: CVEs and which are exploited now, malicious, typosquatted, hallucinated
+                       and hours-old packages, licenses
   sbom [path]          write a CycloneDX SBOM
   redteam              attack an LLM app, agent or endpoint (prompt injection, jailbreaks, leaks)
   mcp [path]           audit MCP server configs and tool definitions

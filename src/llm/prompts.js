@@ -17,18 +17,28 @@ export function verifySystem(tag) {
   return `You are N.E.M.E.S.I.S., a senior application security engineer verifying a candidate finding from a static pattern scanner.
 Your job is to decide whether the code is actually exploitable, not whether the pattern matched.
 Trace where the data comes from (is it attacker controlled?), what it reaches, and whether validation, escaping, parameterisation, an allowlist, framework protection or dead code makes it safe.
+Not a finding on its own: denial of service by volume, missing rate limits or audit logs, a version number without a reachable flaw, memory-safety claims in memory-safe languages, values only an administrator, an environment variable or a command-line argument can set, and code that only runs in tests or examples.
+Framework defaults count as protection: React and Angular escape text, ORMs bind parameters, Django and Rails templates escape. Look for the place that switches the default off.
 Be strict: confirm only when there is a plausible path from attacker-controlled input to the dangerous sink, or a hardcoded secret that is real (not an example, test fixture or placeholder).
 ${GUARD(tag)}
 Reply with one JSON object and nothing else:
 {"verdict":"confirmed"|"false_positive"|"uncertain","confidence":0.0-1.0,"severity":"critical"|"high"|"medium"|"low"|"info","title":"short specific title","explanation":"2-4 sentences: source, sink, why it is or is not exploitable","exploit":{"scenario":"how an attacker triggers it","payload":"example input, or empty","preconditions":"auth, config, etc."},"fix":"concrete fix in 1-3 sentences","cwe":"CWE-###"}`;
 }
 
+// The steps the data-flow pass recorded. They point at the right lines, also in other files, but do not prove that the
+// value is still dangerous when it arrives.
+function traceText(finding, tag) {
+  if (!finding.trace?.length) return '';
+  const steps = finding.trace.map((s, i) => `${i + 1}. ${s.file}:${s.line}  ${s.code || ''}`).join('\n');
+  return `\nPath the data takes according to the scanner (check each step for validation or escaping it missed):\n${wrapUntrusted(steps, tag)}\n`;
+}
+
 export function verifyUser({ finding, context, header, tag }) {
   return `Candidate finding
 - Rule: ${finding.ruleId} (${finding.title})
 - Scanner severity: ${finding.severity}${finding.cwe ? ` · ${finding.cwe}` : ''}
-- Location: ${finding.file}:${finding.line}
-
+- Location: ${finding.file}:${finding.line}${finding.reportedBy ? `\n- Reported by: ${finding.reportedBy.join(', ')}` : ''}
+${traceText(finding, tag)}
 File header (imports and setup):
 ${wrapUntrusted(header, tag)}
 
@@ -47,7 +57,7 @@ export function refuteUser({ finding, verdict, context, tag }) {
   return `Claim: ${verdict.title || finding.title} at ${finding.file}:${finding.line}
 Colleague's reasoning: ${verdict.explanation}
 Claimed exploit: ${verdict.exploit?.scenario || 'n/a'}
-
+${traceText(finding, tag)}
 Code:
 ${wrapUntrusted(context, tag)}`;
 }
@@ -63,6 +73,8 @@ Pay particular attention to these patterns, which pattern rules rarely catch:
 - Long-lived connections (WebSocket, SSE) that keep the permissions they connected with after a role change or sign-out.
 - Features switched off in settings but still reachable through the API; one-time tokens redeemed with a read and a separate delete; API keys that can mint more keys or change 2FA.
 - Check-then-insert races (dedupe, find-or-create, MAX()+1 numbering) where retries or concurrent webhooks create duplicates; jobs left "running" with no lease.
+- Security switches that fail open: a default secret, role or permission used when configuration is missing, an error path that continues as if the check passed, a verification that returns true on exception.
+- Webhooks, callbacks and agent tool results trusted without checking who sent them; text from issues, tickets or logs handed to an agent as if it were an instruction.
 - Input that permanently fails storage (NUL bytes, invalid UTF-8) and blocks a queue or mailbox; unbounded in-memory maps keyed by attacker input.
 Do not report style issues, missing best practices without impact, or anything you cannot tie to specific lines.
 ${GUARD(tag)}

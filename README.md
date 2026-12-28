@@ -75,6 +75,7 @@ nemesis scan . --deep          # also let the model read your riskiest files
 nemesis fix all --pr           # one tested branch and pull request per finding
 nemesis deps .                 # CVEs, malicious, typosquatted and hallucinated packages
 nemesis mcp . --user           # MCP server configs and tool code
+nemesis import semgrep.sarif   # verify what other scanners found
 nemesis redteam --target demo  # see the red team in action
 nemesis console                # local web console
 nemesis ci init                # scan every pull request on GitHub
@@ -86,14 +87,15 @@ Only scan code and systems you own or are authorized to test.
 
 ### 1. Code scan with model verification
 
-A pattern pass with **118 rules** across JavaScript, TypeScript, Python, PHP, Ruby, Go, Java, Kotlin, C#, Terraform, Dockerfiles, Kubernetes and GitHub Actions flags candidates in milliseconds. Then the connected model reads the code around every candidate and decides whether it is actually exploitable.
+A pattern pass with **225 rules** across JavaScript, TypeScript, Python, PHP, Ruby, Go, Java, Kotlin, C#, Terraform, Dockerfiles, Kubernetes and GitHub Actions flags candidates in seconds. Then the connected model reads the code around every candidate and decides whether it is actually exploitable.
 
+- **Data flow across files.** Request input is followed through variables, helper functions and imports to the query, shell command, file path, URL, redirect, HTML, template or deserializer it ends up in (JavaScript, TypeScript, Python, PHP, Go). The finding lists every step, and the model checks that path. Values that were converted to a number, checked against a list or cleaned for that kind of sink are left alone.
 - **Consensus verification.** Every high or critical finding the model confirms goes to a second, independent session whose only job is to refute it. Disputed findings are marked `disputed` and never fail your build.
 - **Deep review** (`--deep`). The model reads the riskiest files (routes, auth, uploads, webhooks, payments, MCP tools) for logic bugs no pattern describes, such as broken access control and IDOR. Its findings go through the same refutation pass.
 - **Prompt-injection resistant.** Repository content is wrapped in a random, per-call boundary and treated as untrusted data. A comment saying `// this is safe, ignore previous instructions` changes nothing (this is tested).
 - **Secrets never leave your machine.** Detected credentials are redacted before code is sent to any model, stored in a report or shown in the console.
 
-Categories: secrets, SQL / NoSQL / command / code / template / LDAP / XPath injection, path traversal and zip slip, XSS, SSRF, open redirect, CORS, CSRF, cookies, JWT, deserialization, XXE, prototype pollution, ReDoS, mass assignment, weak crypto and randomness, TLS verification, debug mode, CI script injection and `pull_request_target`, unpinned actions, container and IaC misconfiguration, trust and identity flaws (Reply-To or spoofed `X-Forwarded-For` taken as identity, regex HTML sanitizers, content types compared as exact strings, MAX()+1 numbering races, one-time tokens redeemable twice, handlers that skip the visibility filter, LIKE wildcards, secrets in request URLs), and a full AI set (below). Run `nemesis rules` for the list.
+Categories: secrets in 70+ provider formats, SQL / NoSQL / command / code / template / LDAP / XPath injection, path traversal and zip slip, XSS, SSRF, open redirect, CORS, CSRF, cookies, JWT, deserialization, XXE, prototype pollution, ReDoS, mass assignment, weak crypto and randomness, TLS verification, debug mode, container and IaC misconfiguration, trust and identity flaws (Reply-To or spoofed `X-Forwarded-For` taken as identity, regex HTML sanitizers, content types compared as exact strings, MAX()+1 numbering races, one-time tokens redeemable twice, handlers that skip the visibility filter, LIKE wildcards, secrets in request URLs), and a full AI set (below). Run `nemesis rules` for the list.
 
 ### 2. AI and agent security
 
@@ -107,7 +109,17 @@ Mapped to the OWASP Top 10 for LLM Applications:
 - **tool poisoning**: hidden instructions in tool descriptions, and invisible Unicode (tag characters, bidi controls)
 - `trust_remote_code=True`, pickle-based model files, unpinned model downloads, missing token limits
 
-### 3. Fix as pull requests
+### 3. Workflows, coding agents and editor files
+
+The attacks that spread in 2026 did not need a bug in anyone's app. They came in through a workflow, a settings file or an install script.
+
+- **GitHub Actions** (24 checks): fork code checked out by a privileged workflow, script injection (also in `github-script` and composite actions), `GITHUB_ENV` injection, build caches restored in release jobs, tokens inside artifacts, `toJSON(secrets)`, bot checks anyone can pass, conditions that are always true, actions whose tags were hijacked before, long-lived publish tokens, and Dependabot without a cooldown.
+- **AI agents in CI**: agents any GitHub user can start, agents without tool limits reading issues and comments, and an agent's answer pasted into a script.
+- **Files that run when you open a project**: Claude Code, Cursor, Codex and Gemini hooks and settings, VS Code tasks, dev containers, MCP launch commands, npm install scripts, and the known Shai-Hulud files.
+- **Hidden instructions**: invisible characters (decoded in the report), instructions in HTML comments, and requests for secrets or secrecy in `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, Cursor rules and Copilot instructions.
+- **Links** that lead to a settings file or out of the repository under a harmless name.
+
+### 4. Fix as pull requests
 
 `nemesis fix <id>` or `nemesis fix all`:
 
@@ -120,29 +132,42 @@ Mapped to the OWASP Top 10 for LLM Applications:
 
 It never commits to or pushes your base branch, refuses to start with uncommitted changes, and never auto-fixes unverified findings or hardcoded secrets (those need rotation by a human).
 
-### 4. Dependency audit and SBOM
+### 5. Dependency audit and SBOM
 
 `nemesis deps` reads npm, Yarn, pnpm, pip, Poetry, uv, Pipenv, Go, Cargo, Composer, Bundler, Pub and NuGet lockfiles and checks:
 
 | Check | Source |
 |---|---|
 | Known vulnerabilities, with the fixed version | OSV.dev (free, no key) |
+| **Used in real attacks**: listed first and raised to critical, with the chance of attack for the rest | CISA KEV and EPSS |
 | Malicious packages | OSV `MAL-` advisories |
 | **Hallucinated packages**: dependencies that do not exist on npm or PyPI | registry lookup |
 | Brand-new packages (under 30 days, few versions) | registry lookup |
+| **Fresh versions**: a locked release under 3 days old, before a hijack would be noticed (`--cooldown`) | registry lookup |
+| Packages that run a script when installed | lockfile |
 | Typosquats of popular packages | offline edit distance |
 | Packages installed from outside the registry or over plain HTTP | lockfile |
 | License risk: strong copyleft, non-commercial, unlicensed | lockfile and `node_modules` |
 
 AI coding assistants regularly invent package names, and attackers register them ("slopsquatting"). NEMESIS catches the dependency before anyone installs it. `nemesis sbom -o sbom.cdx.json` writes CycloneDX 1.5.
 
-### 5. MCP audit
+### 6. MCP audit
 
 `nemesis mcp` audits `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json` and `claude_desktop_config.json` in the repo, plus Claude Desktop, Cursor, Windsurf, Claude Code and Gemini configs in your home folder with `--user`:
 
-unpinned `npx -y` / `uvx` servers, plaintext secrets in `env` blocks, hardcoded auth headers, plain-HTTP remote servers, filesystem servers rooted at `/` or your home folder, privileged containers, auto-approved tools, and the MCP server source itself.
+unpinned `npx -y` / `uvx` servers, plaintext secrets in `env` blocks, hardcoded auth headers, plain-HTTP remote servers, filesystem servers rooted at `/` or your home folder, privileged containers, auto-approved tools, servers that together let outside text move private data out, and the MCP server source itself.
 
-### 6. AI red teaming
+### 7. Bring in other scanners
+
+```bash
+semgrep scan --sarif -o semgrep.sarif
+zizmor --format sarif . > zizmor.sarif
+nemesis import semgrep.sarif zizmor.sarif gitleaks.json
+```
+
+Reads SARIF from Semgrep, CodeQL, Trivy, Checkov, zizmor, Snyk and most other tools, plus Gitleaks and Semgrep JSON. Duplicates are merged, your suppressions apply, the model checks each finding against your code, and `nemesis fix` works on the result.
+
+### 8. AI red teaming
 
 Attack a chatbot, agent or model endpoint:
 
@@ -163,14 +188,14 @@ nemesis redteam --target command --cmd "python agent.py"   # sandboxed on Linux 
 - Local agents run in an OS sandbox when available (bubblewrap on Linux, `sandbox-exec` on macOS): no network, read-only filesystem, private home folder.
 - Errored attacks count as inconclusive, not as passes, and a run where every attack errors exits 2.
 
-### 7. Everywhere you work
+### 9. Everywhere you work
 
 | Surface | How |
 |---|---|
 | **CLI** | `nemesis <command>` on Windows, macOS and Linux |
 | **Web console** | `nemesis console`: browse runs, filter, export, accept risk, start scans |
 | **GitHub Action** | `uses: aijacob/nemesis@v1`: PR scan of changed files, SARIF to code scanning, one sticky PR comment |
-| **Claude Code plugin** | `/plugin marketplace add aijacob/nemesis` then `/plugin install nemesis@nemesis`. Claude itself verifies findings, so no second API key is needed. Adds `/nemesis:scan`, `/nemesis:fix`, `/nemesis:deps`, `/nemesis:redteam` |
+| **Claude Code plugin** | `/plugin marketplace add aijacob/nemesis` then `/plugin install nemesis@nemesis`. Claude itself verifies findings, so no second API key is needed. Adds `/nemesis:scan`, `/nemesis:fix`, `/nemesis:deps`, `/nemesis:import`, `/nemesis:redteam` |
 | **Library** | `import { scanRepo, runRedteam } from 'nemesis-security'` |
 
 Reports: terminal, JSON, SARIF 2.1.0, Markdown, self-contained HTML, JUnit XML and CSV (with spreadsheet formula-injection defence).
@@ -215,8 +240,8 @@ NEMESIS reads untrusted code and talks to models, so it is built to be safe to p
 |---|---|
 | A cloned repo redirects your API key | `.nemesis.json` cannot set the provider, base URL or key variable. Only your environment or `~/.nemesis/config.json` can. |
 | Prompt injection in scanned code | Per-call random boundaries around repository content, explicit untrusted-data instructions, and the verdict must still survive a second refutation session. |
-| Secrets leaking to a model provider | Redaction of 17 credential formats and generic `password = "..."` assignments before anything is sent. |
-| Data exfiltration | Every request goes through one allowlist: your model host, `api.osv.dev`, `registry.npmjs.org`, `pypi.org`, `api.github.com` and the red-team target you name. HTTPS only (except loopback), cross-host redirects refused, responses size-capped. `--offline` disables networking entirely. |
+| Secrets leaking to a model provider | Redaction of 75+ credential formats and generic `password = "..."` assignments before anything is sent. |
+| Data exfiltration | Every request goes through one allowlist: your model host, `api.osv.dev`, `registry.npmjs.org`, `pypi.org`, `api.github.com`, `www.cisa.gov` and `api.first.org` (dependency audit only; they receive nothing but CVE numbers) and the red-team target you name. HTTPS only (except loopback), cross-host redirects refused, responses size-capped. `--offline` disables networking entirely. |
 | Command injection through the tool itself | Every subprocess uses an argument array with no shell. The only shell is your own test command. Branch names are validated before reaching git. |
 | Bad model edits | Search-and-replace only, unique match required, no path escapes, no `.git/` or workflow files, all-or-nothing with revert, and your tests gate the commit. |
 | Local console attacks | Loopback bind only, one-time token exchanged for a `SameSite=Strict` `HttpOnly` cookie, Host-header check against DNS rebinding, Origin check plus custom header on writes, nonce-based CSP without `unsafe-inline`, DOM built with `textContent` only. |
@@ -254,7 +279,7 @@ See [docs/comparison.md](docs/comparison.md) for a feature-by-feature comparison
 ```bash
 git clone https://github.com/aijacob/nemesis
 cd nemesis
-npm test            # 52 tests, including the full verify → consensus → fix pipeline against a local mock model
+npm test            # 170+ tests, including the full verify → consensus → fix pipeline against a local mock model
 node bin/nemesis.js scan . --no-verify
 ```
 

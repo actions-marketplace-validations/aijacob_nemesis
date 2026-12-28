@@ -1,5 +1,5 @@
 {
   "failOn": "high",
-  "ignore": ["src/scan/rules/**", "test/fixtures/**"],
+  "ignore": ["src/scan/rules/**", "src/audit/**", "test/fixtures/**"],
   "includeTests": false
 }

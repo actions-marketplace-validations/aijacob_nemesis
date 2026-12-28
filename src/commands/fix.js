@@ -35,8 +35,8 @@ export async function fixCommand(args) {
   if (!(await isRepo(root))) throw new Error('nemesis fix works inside a git repository');
   if (!args.dryRun && !(await isClean(root))) throw new Error('you have uncommitted changes; commit or stash them first');
 
-  const scan = args.run ? loadRun(root, String(args.run)) : latestRun(root, 'scan');
-  if (!scan) throw new Error('no scan found. Run: nemesis scan');
+  const scan = args.run ? loadRun(root, String(args.run)) : latestRun(root, ['scan', 'import']);
+  if (!scan) throw new Error('no scan found. Run: nemesis scan (or nemesis import <report>)');
 
   let targets;
   if (target === 'all') {

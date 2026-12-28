@@ -1,27 +1,28 @@
 // CI/CD, container and infrastructure-as-code risks.
 export default [
   // ---------- GitHub Actions ----------
+  // Line patterns for workflows the YAML reader cannot parse. Every other workflow goes through src/audit/workflow.js.
   {
-    id: 'NMS-CI-001', title: 'Untrusted GitHub context interpolated into a run step (script injection)', severity: 'critical', cwe: 'CWE-78', owasp: 'A03', langs: ['yaml'],
+    id: 'NMS-CI-001', pipeline: true, title: 'Untrusted GitHub context interpolated into a run step (script injection)', severity: 'critical', cwe: 'CWE-78', owasp: 'A03', langs: ['yaml'],
     pattern: /\$\{\{\s*github\.(?:event\.(?:issue\.(?:title|body)|pull_request\.(?:title|body|head\.ref|head\.label)|comment\.body|review\.body|review_comment\.body|head_commit\.(?:message|author\.(?:name|email))|commits\[\d*\]\.message|discussion\.(?:title|body)|pages\[\d*\]\.page_name)|head_ref)\s*\}\}/,
     fileFilter: /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/,
     confidence: 0.85,
   },
   {
-    id: 'NMS-CI-002', title: 'pull_request_target checks out untrusted PR code', severity: 'critical', cwe: 'CWE-829', owasp: 'A08', langs: ['yaml'],
+    id: 'NMS-CI-002', pipeline: true, title: 'pull_request_target checks out untrusted PR code', severity: 'critical', cwe: 'CWE-829', owasp: 'A08', langs: ['yaml'],
     pattern: /ref:\s*\$\{\{\s*github\.event\.pull_request\.head\.(?:sha|ref)\s*\}\}/,
     requiresFile: /pull_request_target/,
     fileFilter: /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/,
     confidence: 0.75,
   },
   {
-    id: 'NMS-CI-003', title: 'Third-party action not pinned to a commit SHA', severity: 'low', cwe: 'CWE-829', owasp: 'A08', langs: ['yaml'],
+    id: 'NMS-CI-003', pipeline: true, title: 'Third-party action not pinned to a commit SHA', severity: 'low', cwe: 'CWE-829', owasp: 'A08', langs: ['yaml'],
     pattern: /uses:\s*(?!actions\/|github\/|\.\/|docker:\/\/)[\w.-]+\/[\w./-]+@(?![0-9a-f]{40}\b)[\w.-]+/,
     fileFilter: /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/,
     confidence: 0.6,
   },
   {
-    id: 'NMS-CI-004', title: 'Workflow grants write-all permissions', severity: 'medium', cwe: 'CWE-250', owasp: 'A01', langs: ['yaml'],
+    id: 'NMS-CI-004', pipeline: true, title: 'Workflow grants write-all permissions', severity: 'medium', cwe: 'CWE-250', owasp: 'A01', langs: ['yaml'],
     pattern: /permissions:\s*write-all/,
     fileFilter: /(^|\/)\.github\/workflows\/[^/]+\.ya?ml$/,
     confidence: 0.8,

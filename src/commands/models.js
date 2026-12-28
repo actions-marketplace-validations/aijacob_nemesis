@@ -47,7 +47,7 @@ export async function rulesCommand(args) {
   let list = RULES;
   if (args.category) list = list.filter((r) => [].concat(args.category).includes(r.category));
   if (args.json) {
-    log.out(JSON.stringify(list.map(({ pattern, notIf, requiresFile, requiresFileNot, fileFilter, requiresNear, notNear, ...r }) => r), null, 2));
+    log.out(JSON.stringify(list.map(({ pattern, notIf, requiresFile, requiresFileNot, fileFilter, requiresNear, notNear, quick, hint, ...r }) => r), null, 2));
     return 0;
   }
   let cat = '';
@@ -58,7 +58,7 @@ export async function rulesCommand(args) {
     }
     log.out(`  ${r.id.padEnd(13)} ${sevColor(r.severity)(r.severity.padEnd(8))} ${r.title} ${c.gray([r.cwe, r.owasp].filter(Boolean).join(' · '))}`);
   }
-  log.out(`\n${list.length} pattern rules, plus model-led review (--deep), 7 dependency checks, 8 MCP config checks and 10 red-team categories plus your own policies.`);
+  log.out(`\n${list.length} rules, plus model-led review (--deep), 9 dependency checks, 9 MCP config checks and 10 red-team categories plus your own policies.`);
   return 0;
 }
 

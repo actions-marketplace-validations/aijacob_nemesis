@@ -3,6 +3,7 @@ import path from 'node:path';
 import { loadConfig } from '../config.js';
 import { findLockfiles, parseLockfile, directDependencies } from '../deps/parsers.js';
 import { queryOsv, osvDetails, severityOf, fixedVersions, existsInRegistry, typosquatOf, licenseRisk, key } from '../deps/checks.js';
+import { exploitData, annotate, exploitText, cvesOf } from '../deps/exploited.js';
 import { toCycloneDx } from '../deps/sbom.js';
 import { fingerprint } from '../scan/engine.js';
 import { saveRun, summarize, suppressedSet } from '../store.js';
@@ -17,6 +18,9 @@ nemesis sbom [path] -o sbom.cdx.json
 
 Audit dependencies across npm, PyPI, Go, crates.io, Packagist, RubyGems, Pub and NuGet lockfiles.
   - known vulnerabilities and malicious packages (OSV.dev, free, no key)
+  - which of them attackers use now (CISA KEV) or probably will soon (EPSS), so you know what to fix first
+  - versions published in the last few days, before anyone had time to notice a hijack
+  - packages that run a script when they are installed
   - typosquats of popular packages
   - hallucinated packages: dependencies that do not exist in the registry
     (an AI assistant invented the name; an attacker can register it) and brand-new packages
@@ -25,6 +29,8 @@ Audit dependencies across npm, PyPI, Go, crates.io, Packagist, RubyGems, Pub and
 
 Options
   --sbom <file>        also write a CycloneDX 1.5 SBOM
+  --cooldown <days>    how new a locked version may be (default 3, 0 turns the check off)
+  --no-exploited       skip the CISA and EPSS lookups
   --no-check-registry  skip the registry lookups for direct dependencies
   --format, -o, --fail-on, --offline   as in scan
 `;
@@ -66,12 +72,19 @@ export async function depsCommand(args) {
       const hits = await queryOsv(pkgs);
       const ids = [...new Set([...hits.values()].flat())];
       await pool(ids.slice(0, 400), 8, (id) => osvDetails(id));
+      let threat = { kev: new Map(), epss: new Map() };
+      if (args.exploited !== false && ids.length) {
+        const known = await Promise.all(ids.slice(0, 400).map((id) => osvDetails(id)));
+        const data = await exploitData(known.flatMap((d) => cvesOf({ id: d.id, aliases: d.aliases })));
+        notes.push(...data.notes);
+        threat = data;
+      }
       for (const [k, list] of hits) {
         const p = pkgs.find((x) => key(x) === k);
         const details = [];
         for (const id of list) {
           const d = await osvDetails(id);
-          details.push({ id, summary: d.summary || d.details?.slice(0, 160) || '', severity: severityOf(d), aliases: d.aliases || [], fixed: fixedVersions(d, p) });
+          details.push(annotate({ id, summary: d.summary || d.details?.slice(0, 160) || '', severity: severityOf(d), aliases: d.aliases || [], fixed: fixedVersions(d, p) }, threat));
         }
         vulnsByKey.set(k, details);
         const malicious = details.filter((d) => d.id.startsWith('MAL-'));
@@ -92,12 +105,14 @@ export async function depsCommand(args) {
         const real = details.filter((d) => !d.id.startsWith('MAL-'));
         if (!real.length) continue;
         const worst = real.reduce((a, b) => (sevRank(b.severity) > sevRank(a.severity) ? b : a));
+        const attacked = real.some((d) => d.exploited);
         const fixes = [...new Set(real.flatMap((d) => d.fixed))].sort(cmpVersion);
         add({
           id: fingerprint('NMS-DEP-001', p.file, `${p.name}@${p.version}`),
           ruleId: 'NMS-DEP-001',
-          title: `${p.name}@${p.version} has ${real.length} known vulnerabilit${real.length === 1 ? 'y' : 'ies'}`,
-          severity: worst.severity,
+          title: `${p.name}@${p.version} has ${real.length} known vulnerabilit${real.length === 1 ? 'y' : 'ies'}${attacked ? ', used in real attacks' : ''}`,
+          severity: attacked ? 'critical' : worst.severity,
+          exploited: attacked || undefined,
           cwe: 'CWE-1395',
           file: p.file,
           status: 'confirmed',
@@ -105,7 +120,7 @@ export async function depsCommand(args) {
           advisories: real,
           details: real.map((d) => `${d.id}${d.aliases.length ? ` (${d.aliases.slice(0, 2).join(', ')})` : ''} [${d.severity}] ${d.summary}`).join('\n'),
           verification: {
-            explanation: `${worst.id}: ${worst.summary}${real.length > 1 ? ` (+${real.length - 1} more)` : ''}.${p.direct ? '' : ' Pulled in transitively.'}${p.dev ? ' Development dependency.' : ''}`,
+            explanation: `${exploitText(real)}${exploitText(real) ? ' ' : ''}${worst.id}: ${worst.summary}${real.length > 1 ? ` (+${real.length - 1} more)` : ''}.${p.direct ? '' : ' Pulled in transitively.'}${p.dev ? ' Development dependency.' : ''}`,
             fix: fixes.length ? `Upgrade ${p.name} to ${fixes[fixes.length - 1]} or later.` : 'No fixed version published yet; consider an alternative package.',
           },
         });
@@ -133,13 +148,15 @@ export async function depsCommand(args) {
     }
   }
 
-  // 3. Hallucinated or brand-new packages
+  // 3. Hallucinated or brand-new packages, and versions nobody has had time to look at
+  const cooldown = args.cooldown === undefined ? 3 : Math.max(0, Number(args.cooldown) || 0);
+  const locked = new Map(pkgs.filter((p) => p.direct || p.ecosystem === 'PyPI').map((p) => [`${p.ecosystem}:${p.name}`, p.version]));
   if (args.checkRegistry !== false && !isOffline() && direct.length) {
     const list = direct.filter((d) => ['npm', 'PyPI'].includes(d.ecosystem)).slice(0, 250);
     log.step(`Checking ${list.length} direct dependenc${list.length === 1 ? 'y' : 'ies'} against the registry`);
     await pool(list, 8, async (d) => {
       try {
-        const r = await existsInRegistry(d);
+        const r = await existsInRegistry(d, locked.get(`${d.ecosystem}:${d.name}`));
         if (!r.exists) {
           add({
             id: fingerprint('NMS-DEP-004', d.file, d.name),
@@ -163,6 +180,20 @@ export async function depsCommand(args) {
             status: 'uncertain',
             package: d,
             verification: { explanation: `Brand-new packages with only ${r.versions} version(s) are a common malware and slopsquatting vector.`, fix: 'Check the source repository and maintainer before trusting it.' },
+          });
+        }
+        const age = r.published ? (Date.now() - Date.parse(r.published)) / 864e5 : null;
+        if (age !== null && age < cooldown) {
+          add({
+            id: fingerprint('NMS-DEP-008', d.file, `${d.name}@${locked.get(`${d.ecosystem}:${d.name}`)}`),
+            ruleId: 'NMS-DEP-008',
+            title: `${d.name}@${locked.get(`${d.ecosystem}:${d.name}`)} was published ${age < 1 ? `${Math.max(1, Math.round(age * 24))} hour(s)` : `${Math.round(age)} day(s)`} ago`,
+            severity: 'medium',
+            cwe: 'CWE-1357',
+            file: d.file,
+            status: 'uncertain',
+            package: d,
+            verification: { explanation: 'Hijacked releases are usually found and removed within hours or a few days. A version this new has not been through that time yet.', fix: `Stay on the previous version for ${cooldown} days unless this one fixes a security problem. npm (min-release-age), pnpm (minimumReleaseAge), uv (exclude-newer) and Dependabot (cooldown) can wait for you.` },
           });
         }
       } catch (e) {
@@ -202,8 +233,23 @@ export async function depsCommand(args) {
     }
   }
 
+  // 5. Code that runs during install, which is where package worms start
+  const scripted = [...new Map(pkgs.filter((p) => p.installScript).map((p) => [p.name, p])).values()];
+  if (scripted.length) {
+    add({
+      id: fingerprint('NMS-DEP-009', scripted[0].file, scripted.map((p) => p.name).sort().join(',')),
+      ruleId: 'NMS-DEP-009',
+      title: `${scripted.length} package(s) run a script when installed`,
+      severity: 'info',
+      cwe: 'CWE-829',
+      file: scripted[0].file,
+      status: 'confirmed',
+      verification: { explanation: `${scripted.slice(0, 15).map((p) => p.name).join(', ')}${scripted.length > 15 ? ` and ${scripted.length - 15} more` : ''}. Each one can run any code on developer machines and in CI. This finding comes back when the list changes, so a new name stands out.`, fix: 'Set `ignore-scripts=true` in .npmrc and allow the few that need to build (npm: `npm approve-scripts`, pnpm: `onlyBuiltDependencies`).' },
+    });
+  }
+
   const sup = suppressedSet(root);
-  const kept = findings.filter((f) => !sup.has(f.id)).sort((a, b) => sevRank(b.severity) - sevRank(a.severity));
+  const kept = findings.filter((f) => !sup.has(f.id)).sort((a, b) => sevRank(b.severity) - sevRank(a.severity) || (b.exploited ? 1 : 0) - (a.exploited ? 1 : 0) || epssOf(b) - epssOf(a));
   if (args.sbom) {
     fs.writeFileSync(path.resolve(String(args.sbom)), JSON.stringify(toCycloneDx(root, pkgs, vulnsByKey), null, 2));
     log.ok(`SBOM written to ${args.sbom}`);
@@ -224,6 +270,8 @@ export async function depsCommand(args) {
   log.ok(`${c.bold(kept.length)} dependency finding(s)`);
   return finish(run, args, cfg);
 }
+
+const epssOf = (f) => Math.max(0, ...(f.advisories || []).map((a) => a.epss || 0));
 
 function cmpVersion(a, b) {
   const pa = String(a).split(/[.+-]/).map((x) => (isNaN(x) ? x : Number(x)));

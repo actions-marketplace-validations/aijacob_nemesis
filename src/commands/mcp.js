@@ -17,6 +17,7 @@ Audit Model Context Protocol setups:
     and, with --user, the ones in your home folder
   - unpinned "npx -y" / "uvx" servers (every launch can pull a new, possibly hijacked version)
   - plaintext secrets in server env blocks, plain-HTTP remote servers, filesystem servers rooted at / or ~
+  - combinations of servers that let outside text move private data out
   - MCP server source code: tool poisoning, hidden Unicode, shell and file access from tool arguments
 
 Options
@@ -40,6 +41,27 @@ function userConfigs() {
   ];
 }
 
+// What a well-known server brings into a session. One agent that has all three can be talked into leaking data: it
+// reads a stranger's text, can see something private, and can send it out (the "lethal trifecta").
+const REACH = [
+  [/\b(?:fetch|firecrawl|puppeteer|playwright|browser(?:base|mcp|-use)?|brave-search|tavily|exa|serper|scrap\w*|chrome-devtools)\b/i, ['untrusted', 'outbound']],
+  [/\b(?:github|gitlab|jira|atlassian|linear|zendesk|intercom|sentry|discourse|reddit)\b/i, ['untrusted', 'private', 'outbound']],
+  [/\b(?:gmail|outlook|email|imap|slack|discord|telegram|whatsapp|teams)\b/i, ['untrusted', 'private', 'outbound']],
+  [/\b(?:filesystem|server-fs|postgres\w*|mysql|sqlite|mongo\w*|supabase|redis|snowflake|bigquery|notion|gdrive|google-drive|dropbox|onedrive|sharepoint|1password|vault|stripe|salesforce|hubspot|aws|kubernetes|k8s)\b/i, ['private']],
+  [/\b(?:shell|terminal|desktop-commander|exec|ssh|twilio|sendgrid|resend|webhook|zapier|make|n8n)\b/i, ['outbound']],
+];
+
+/** Which servers give an agent untrusted text, private data and a way out, when the config has all three. */
+export function toxicMix(servers) {
+  const by = { untrusted: [], private: [], outbound: [] };
+  for (const [name, s] of Object.entries(servers || {})) {
+    const about = [name, s?.command, ...(Array.isArray(s?.args) ? s.args : []), s?.url, s?.serverUrl].filter(Boolean).join(' ').replace(/[_/@.]/g, ' ');
+    const has = new Set(REACH.filter(([re]) => re.test(about)).flatMap(([, x]) => x));
+    for (const k of has) by[k].push(name);
+  }
+  return by.untrusted.length && by.private.length && by.outbound.length ? by : null;
+}
+
 export function auditMcpConfig(file, label) {
   const out = [];
   let j;
@@ -52,7 +74,13 @@ export function auditMcpConfig(file, label) {
   const add = (name, ruleId, title, severity, explanation, fix, cwe) =>
     out.push({ id: fingerprint(ruleId, label, name + title), ruleId, title: `${name}: ${title}`, severity, category: 'mcp', cwe, file: label, line: 0, column: 0, source: 'mcp', status: 'confirmed', verification: { explanation, fix } });
 
+  const mix = toxicMix(servers);
+  // One server that can do everything is the user's choice of tool. A combination is what nobody decided on.
+  if (mix && Object.keys(servers).length > 1) {
+    add('servers', 'NMS-MCP-009', 'together they let outside text move private data out', 'medium', `Text from strangers comes in through ${mix.untrusted.join(', ')}, private data is readable through ${mix.private.join(', ')}, and ${mix.outbound.join(', ')} can send it on. One hidden instruction in a web page, issue or message is enough.`, 'Keep these servers in separate profiles, make the private ones read-only and narrow, and require approval for every call that sends something.', 'CWE-1427');
+  }
   for (const [name, s] of Object.entries(servers)) {
+    if (!s || typeof s !== 'object') continue;
     const args = (s.args || []).map(String);
     const cmd = String(s.command || '');
     const url = String(s.url || s.serverUrl || '');
