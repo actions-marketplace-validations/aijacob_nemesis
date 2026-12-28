@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.2 (2026-12-26)
+## 1.1.2 (2026-12-28)
 
 - A file with one very long line, such as minified code, no longer keeps a scan busy for a minute or more. One such file in a pull request could stall the check.
 
